@@ -2,6 +2,9 @@
 
 import os
 
+import anthropic
+from anthropic.lib.credentials import default_credentials
+
 
 def _env(name: str, default: str) -> str:
     value = os.environ.get(name, "").strip()
@@ -31,8 +34,24 @@ OPENAI_REALTIME_MODEL = _env("ALPHASURFACE_REALTIME_MODEL", "gpt-realtime-2.1")
 OPENAI_REALTIME_VOICE = _env("ALPHASURFACE_REALTIME_VOICE", "marin")
 
 
+NO_CLAUDE_ACCESS = (
+    "Claude access is not set up. Sign in with `ant auth login`, or set ANTHROPIC_API_KEY "
+    "in backend/.env, then restart the backend"
+)
+
+
+def claude_key_variable() -> str | None:
+    """Name of the variable that supplies a key. The library uses it before any saved sign-in."""
+    return next((v for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN") if os.environ.get(v)), None)
+
+
 def has_claude_credentials() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+    if claude_key_variable():
+        return True
+    try:
+        return default_credentials() is not None  # the library looks for a saved sign-in
+    except anthropic.AnthropicError:  # it found a sign-in setup it can't use
+        return False
 
 
 def has_openai_credentials() -> bool:

@@ -29,10 +29,11 @@ class FakeBackend {
   recognizeCalls = []  // bodies posted to /api/ink/recognize
   explainCalls = []    // bodies posted to /api/board/explain
   connections = 0
-  // What recognition answers: an object, a function of the request, or a status code.
+  down = false         // true: refuse new /ws connections, like a stopped backend
+  // What recognition answers: an object, a function of the request, or { status, detail } for an error.
   recognition = { transcript: '', intent: 'note', summary: '', elements: [] }
   // What "Explain my board" answers: a summary, or { status, detail } for an error.
-  explanation = { status: 503, detail: 'Explain needs ANTHROPIC_API_KEY' }
+  explanation = { status: 503, detail: 'Claude access is not set up.' }
   #socket = null
 
   async install(page) {
@@ -41,9 +42,8 @@ class FakeBackend {
     await page.route('**/api/ink/recognize', async route => {
       const body = route.request().postDataJSON()
       this.recognizeCalls.push(body)
-      if (typeof this.recognition === 'number') return route.fulfill({ status: this.recognition, json: {} })
-      const json = typeof this.recognition === 'function' ? this.recognition(body) : this.recognition
-      return route.fulfill({ json })
+      const { status = 200, ...json } = typeof this.recognition === 'function' ? this.recognition(body) : this.recognition
+      return route.fulfill({ status, json })
     })
     await page.route('**/api/board/explain', route => {
       this.explainCalls.push(route.request().postDataJSON())
@@ -53,6 +53,7 @@ class FakeBackend {
     await page.route('**/api/voice/session', route =>
       route.fulfill({ status: 503, json: { detail: 'Voice needs OPENAI_API_KEY' } }))
     await page.routeWebSocket(/\/ws$/, ws => {
+      if (this.down) return ws.close()
       this.connections += 1
       this.#socket = ws
       ws.onMessage(text => this.sent.push(JSON.parse(text)))

@@ -51,17 +51,17 @@ function close(caption = "") {
   })
 }
 
-export function WelcomeCard({ sendMessage, syncBoard, aiConnected }) {
+export function WelcomeCard({ sendMessage, syncBoard, connected, aiProblem }) {
   const editor = useEditor()
   const { welcomeOpen, mode } = useInkState()
   if (!welcomeOpen) return null
 
   const runExample = async (example) => {
     const shape = placeExample(editor, example)
-    close(aiConnected
-      ? `${example.hint} Then write your own with your pencil and pause.`
-      : "The AI is offline, so it can't answer yet. Check that the backend is running.")
-    if (!aiConnected || !shape) return
+    close(!connected
+      ? "The AI is offline, so it can't answer yet. Check that the backend is running."
+      : aiProblem || `${example.hint} Then write your own with your pencil and pause.`)
+    if (!connected || !shape) return
     syncBoard()  // make sure the agent's board summary includes the example
     await new Promise(r => setTimeout(r, 300))
     try { await askAboutShapes(editor, [shape], sendMessage, example.question) }

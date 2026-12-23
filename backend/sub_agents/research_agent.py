@@ -19,7 +19,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from brain.claude import get_client, request_defaults
+from brain.claude import get_client, log_text, request_defaults
 from model_config import CLAUDE_MODEL, CLAUDE_RESEARCH_EFFORT
 from sub_agents import emit_failure_note, find_empty_area
 
@@ -215,5 +215,5 @@ async def run_research(payload: dict, broadcast_fn) -> None:
             broadcast_fn, title, bullets, result.get("source_url"), result.get("source_label"), long_form=long_form
         )
     except Exception as e:
-        print(f"[ResearchAgent] Error: {e!r}")
+        print(f"[ResearchAgent] Error: {log_text(e)}")
         await emit_failure_note(broadcast_fn, "ResearchAgent", e)

@@ -21,7 +21,7 @@ import traceback
 import uuid
 from typing import Optional
 
-from brain.claude import get_client, request_defaults, text_of
+from brain.claude import get_client, log_text, request_defaults, text_of
 from model_config import CLAUDE_MODEL, CLAUDE_SUPER_THINK_EFFORT
 from sub_agents import emit_failure_note, find_empty_area
 
@@ -249,7 +249,7 @@ async def run_super_think(payload: dict, broadcast_fn, canvas_state: dict) -> No
         print(f"[SuperThink] Complete — {total_bullets} insights placed on canvas.")
 
     except Exception as e:
-        print(f"[SuperThink] Error: {e!r}")
+        print(f"[SuperThink] Error: {log_text(e)}")
         if "429" not in str(e):
-            traceback.print_exc()
+            traceback.print_tb(e.__traceback__)  # the error itself may quote a token
         await emit_failure_note(broadcast_fn, "SuperThinkAgent", e)

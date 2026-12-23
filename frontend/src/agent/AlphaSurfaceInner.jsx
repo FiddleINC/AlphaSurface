@@ -21,6 +21,9 @@ import { getInkState, setInkState, useInkState } from "../ink/inkStore"
 import { startPenInput } from "../ink/penInput"
 import { startRealtimeVoice } from "../voice/realtimeVoice"
 
+/** Access may work again: let handwriting try, instead of staying off until a reload. */
+const resumeInk = () => getInkState().status === "unavailable" && setInkState({ status: "idle", lastError: "" })
+
 const caption = (text) => text && setInkState({ caption: text, captionAt: Date.now() })
 
 export function AlphaSurfaceInner({ config }) {
@@ -28,6 +31,7 @@ export function AlphaSurfaceInner({ config }) {
   const [ws, setWs] = useState(null)
   const [indicator, setIndicator] = useState(false)
   const [aiStatus, setAiStatus] = useState("disconnected")   // from the backend (Claude)
+  const [aiProblem, setAiProblem] = useState("")             // why Claude can't be used, and how to fix it
   const [voiceState, setVoiceState] = useState(config.voiceEnabled ? "connecting" : "off") // Realtime session
   const [muted, setMuted] = useState(false)
   const [speakerMuted, setSpeakerMuted] = useState(false)
@@ -35,7 +39,7 @@ export function AlphaSurfaceInner({ config }) {
   const wsRef = useRef(null)
   const voiceRef = useRef(null)
   const prevShapeCount = useRef(0)
-  const { mode } = useInkState()
+  const { mode, status: inkStatus } = useInkState()
 
   /** Send to the backend; returns false when the socket is not open. */
   const sendMessage = (msg) => {
@@ -71,6 +75,8 @@ export function AlphaSurfaceInner({ config }) {
         switch (message.type) {
           case "ai_status":
             setAiStatus(p.status ?? "idle")
+            setAiProblem(p.status === "disconnected" ? p.detail ?? "" : "")
+            if (p.status === "idle") resumeInk()
             caption(p.detail)
             return
           case "voice_result":
@@ -91,7 +97,8 @@ export function AlphaSurfaceInner({ config }) {
 
       socket.onclose = () => {
         if (disposed) return
-        setWs(null); wsRef.current = null; setAiStatus("disconnected")
+        setWs(null); wsRef.current = null; setAiStatus("disconnected"); setAiProblem("")
+        resumeInk()
         retryTimeout = setTimeout(() => {
           retryDelay = Math.min(retryDelay * 2, 30000)
           connect()
@@ -222,6 +229,7 @@ export function AlphaSurfaceInner({ config }) {
   // Claude working beats voice state; otherwise show what the voice is doing.
   const status = aiStatus === "disconnected" || aiStatus === "thinking"
     ? aiStatus
+    : inkStatus === "unavailable" ? "disconnected" // Claude refused a handwriting request
     : (voiceState === "speaking" || voiceState === "thinking" ? voiceState : aiStatus)
 
   return (
@@ -233,11 +241,12 @@ export function AlphaSurfaceInner({ config }) {
         }} />
       )}
 
-      <InkToolbar sendMessage={sendMessage} aiConnected={aiStatus !== "disconnected"} />
+      <InkToolbar sendMessage={sendMessage} connected={!!ws} aiProblem={aiProblem} />
       <WelcomeCard
         sendMessage={sendMessage}
         syncBoard={() => sendCanvasSnapshot(editor, wsRef.current)}
-        aiConnected={aiStatus !== "disconnected"}
+        connected={!!ws}
+        aiProblem={aiProblem}
       />
       <ExplainPanel />
 
