@@ -13,4 +13,4 @@ The instructions for the scheduled Claude agents that maintain this repository, 
 | [Check-in](check-in.md) | daily, every two hours from 10:52 to 22:52 | fresh each run, on Sonnet | Merges what passes and starts the next agent |
 | [Weekly report](weekly-report.md) | Friday 17:33 | the coordinating session | Reports progress to the owner |
 
-**To restore an agent:** create a scheduled task in Claude with the file's text as its prompt and the schedule above, in an environment that has this repository. In `scout.md` and `check-in.md`, replace the `{{..._ID}}` placeholders with the task ids of the other agents, and give the scout the Gmail connector for urgent email.
+**To restore an agent:** create a scheduled task in Claude with the file's text as its prompt and the schedule above, then add this repository on the task's own page. Without it a run can't reach GitHub, although Claude marks the run as succeeded. In `scout.md` and `check-in.md`, replace the `{{..._ID}}` placeholders with the task ids of the other agents, and give the scout the Gmail connector for urgent email.
