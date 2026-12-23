@@ -5,7 +5,9 @@ Handwriting-first AI whiteboard. React + tldraw frontend, FastAPI backend. Claud
 ## No ticket, no work
 
 - Before changing anything, find or file the GitHub issue, give it a "Done when" list and mark it in progress. Work found along the way gets its own ticket.
-- When the work is done and the checks pass, open the pull request without asking. The limits in `docs/factory/` still apply.
+- **No task given? Find what is next:** run `GH_REPO=FiddleINC/AlphaSurface python3 .github/scripts/factory_board.py --print` on the latest `main`. Take the first ticket under "Build next" unless it says paused, and replace its `agent-ready` label with `agent-building` before you start, so nobody else takes it. Leave the other sections to their agents.
+- **Don't ask the owner what to work on or whether to merge.** The queue decides both. If it is empty or paused, say so and stop.
+- When the work is done and the checks pass, open the pull request without asking and label it `agent-built`, in any session. The inspector, fixer and scout then take it to the merge, so leave it to them. The limits in `docs/factory/` still apply.
 - If a pull request or ticket waits for the owner, label it `needs-human` and say what they need to decide. Without the label, the owner takes it that nothing is needed from them.
 
 ## Check your work
@@ -14,10 +16,10 @@ Run all of these before you push. CI runs the same ones on every pull request.
 
 ```bash
 cd backend && uv run pytest
-cd frontend && npm ci && npm run lint && npm run build && npm test
+cd frontend && npm ci && npm run lint && npm run build && npm test && npm run test:fullstack
 ```
 
-- None of them need API keys or a running server. Backend tests use fake Claude/OpenAI clients; browser tests (`frontend/e2e/`) use `e2e/fakeBackend.js`. Keep it that way: tests never call a real AI service.
+- None of them need API keys or a running server. Backend tests use fake Claude/OpenAI clients; browser tests (`frontend/e2e/`) use `e2e/fakeBackend.js`; the full-stack test (`frontend/e2e-fullstack/`) starts the real backend and frontend with `fakeClaude.js` in place of Claude. Keep it that way: tests never call a real AI service.
 - First browser run on a new machine: `npx playwright install chromium`.
 - A change in behaviour comes with a test. UI or canvas behaviour goes in `frontend/e2e/`, backend logic in `backend/tests/`.
 - Never skip, delete or loosen a test to get a pass. If a test is wrong, say why in the pull request.

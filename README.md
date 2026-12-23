@@ -62,25 +62,39 @@ Forked from the open-source [AlphaSurface](https://github.com/adr1en360/AlphaSur
 ### Prerequisites
 
 - Python 3.12+ with [uv](https://docs.astral.sh/uv/)
-- Node.js 18+
-- An [Anthropic API key](https://console.anthropic.com) (required)
+- Node.js 20.19+ or 22.12+
+- A [Claude Console](https://platform.claude.com) account (required). Sign in with the [`ant` command-line tool](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart), or use an API key
 - An [OpenAI API key](https://platform.openai.com) with Realtime API access (optional; enables voice)
 
-### 1. Backend
+### Start the app
+
+From the repository root:
+
+```bash
+python3 start.py    # Windows: py start.py
+```
+
+This installs what is needed, starts the backend and frontend, and prints the address to open (http://localhost:5173). Ctrl+C stops both. If something is missing, it stops and says what to do. The first time, that is usually signing in to Claude: run `ant auth login`, then start again.
+
+### Keys and sign-in
+
+`ant auth login` opens your browser and saves the sign-in on that computer, where the Claude library finds it. AlphaSurface never reads or stores it itself.
+
+**Backup: an API key.** Put `ANTHROPIC_API_KEY=your_anthropic_key` in `backend/.env`. If both are set, the key is used, so remove the key to use the sign-in.
+
+**Voice (optional).** Put `OPENAI_API_KEY=your_openai_key` in `backend/.env`. Without it, voice is off.
+
+If the app says Claude rejected the key or the sign-in expired, sign in again or replace the key, then restart the app.
+
+### Run the two parts separately
+
+For development, in two terminals. The backend restarts when its code changes:
 
 ```bash
 cd backend
 uv sync
-cat > .env <<'EOF'
-ANTHROPIC_API_KEY=your_anthropic_key
-OPENAI_API_KEY=your_openai_key      # optional: without it, voice is off
-EOF
 uv run uvicorn main:app --reload --port 8000
 ```
-
-Check it: `curl localhost:8000/health` → `{"claude": true, "voice": true, …}`
-
-### 2. Frontend
 
 ```bash
 cd frontend
@@ -88,7 +102,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173.
+Check the backend: `curl localhost:8000/health` → `{"claude": true, "voice": true, …}`. `claude` is true when a key or sign-in is found; Claude checks it on first use.
 
 ### Using it on a tablet
 
@@ -113,7 +127,7 @@ All settings are environment variables in `backend/.env`.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none (required) | Claude |
+| `ANTHROPIC_API_KEY` | none | Claude, instead of the `ant auth login` sign-in |
 | `OPENAI_API_KEY` | none | Voice (Realtime API); stays on the server |
 | `ALPHASURFACE_CLAUDE_MODEL` | `claude-opus-5-5` | Model for the canvas agent, research and deep analysis |
 | `ALPHASURFACE_AGENT_EFFORT` | `low` | Agent effort (`low`…`max`); low keeps spoken replies fast |
@@ -151,7 +165,9 @@ Use HTTPS in production and keep API keys on the backend only.
 The app was called AlphaSurface until December 2026. The repository, the `ALPHASURFACE_*` settings and some internal names still use the old name, and so do the keys that hold saved boards and preferences.
 
 ```
+start.py                    # Installs and starts everything
 backend/
+├── check_access.py         # Key and sign-in checks for start.py
 ├── main.py                 # FastAPI: WebSocket hub, wiring
 ├── model_config.py         # Models + provider settings (env-overridable)
 ├── brain/
@@ -169,6 +185,7 @@ backend/
 └── tests/                  # pytest (no API keys needed)
 frontend/
 ├── e2e/                    # Browser tests + the fake backend they use
+├── e2e-fullstack/          # Real backend + frontend test, with a stand-in for Claude
 ├── src/
 │   ├── App.jsx, components/StartScreen.jsx
 │   ├── theme.css                     # Shared colours, fonts and corner sizes
@@ -188,11 +205,14 @@ frontend/
 cd backend && uv run pytest     # offline (fake Claude/OpenAI clients)
 cd frontend && npm run lint
 cd frontend && npm test         # browser tests against a fake backend
+cd frontend && npm run test:fullstack   # real backend + frontend, stand-in Claude
 ```
 
-The browser tests need Chromium once: `npx playwright install chromium`. None of the tests need API keys. CI (`.github/workflows/ci.yml`) runs all of them, plus the build, on every pull request. Working conventions for AI agents and people are in `CLAUDE.md`; the scheduled agents that maintain the repo are described in [`docs/factory`](docs/factory/README.md).
+The browser tests need Chromium once: `npx playwright install chromium`. The full-stack test also needs `uv sync` in `backend/`. None of the tests need API keys. CI (`.github/workflows/ci.yml`) runs all of them, plus the build, on every pull request. Working conventions for AI agents and people are in `CLAUDE.md`; the scheduled agents that maintain the repo are described in [`docs/factory`](docs/factory/README.md).
 
 **Security scan:** `.github/workflows/security.yml` runs [Trivy](https://trivy.dev) (vulnerable packages, leaked secrets) and [Semgrep](https://semgrep.dev) (code, Dockerfile, workflows) daily and on every push to `main`. It files one issue per lockfile or rule, labelled `security`, keeps it up to date while it is open, and never files it twice. Add `agent-ready` to hand an issue to the builder agent; leaked secrets get `needs-human` instead. Closing an issue as *not planned* silences it until the findings change.
+
+**Work queue:** `.github/scripts/factory_board.py` works out what each agent picks up next from labels, priorities, checks, reviews and GitHub's "blocked by" links. Agents run it with `--print`; `.github/workflows/board.yml` keeps the same list in one pinned issue. To change what comes next, change those labels or links, not the issue.
 
 **Add a canvas tool:** write a function with type hints and a clear docstring in `backend/tools/`, then add it to `AGENT_TOOLS` in `tools/__init__.py`. Its schema is generated from the signature. If it emits a new action type, handle that type in `frontend/src/canvas/canvasActions.js` (and add it to `PAYLOAD_ACTIONS` there). Send shape ids with the `shape:` prefix (`tools.state.full_id`); Claude sees them without it.
 

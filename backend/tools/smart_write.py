@@ -83,9 +83,9 @@ def place_in_empty_space(
     Returns the shape ID so you can reference it later (e.g. for bind_arrow).
     """
     vp = canvas_state["viewport"]
-    if int(preferred_x) <= 0:
+    if int(preferred_x) == 0:
         preferred_x = int(vp["x"] + vp["w"] * 0.3)
-    if int(preferred_y) <= 0:
+    if int(preferred_y) == 0:
         preferred_y = int(vp["y"] + vp["h"] * 0.3)
 
     normalized_type = _normalize_shape_type(shape_type)

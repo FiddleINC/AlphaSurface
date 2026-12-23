@@ -15,7 +15,9 @@ import anthropic
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from brain.claude import access_problem, log_text
 from brain.modes import auto_respond_instruction, auto_respond_triggers, normalize_mode
+from model_config import NO_CLAUDE_ACCESS
 
 from .recognizer import PageRect, has_ink_credentials, recognize_ink, to_page_elements
 
@@ -146,7 +148,7 @@ def create_ink_router(coordinator: InkCoordinator) -> APIRouter:
     @router.post("/recognize")
     async def recognize(req: RecognizeRequest):
         if not has_ink_credentials():
-            raise HTTPException(status_code=503, detail="Ink recognition needs ANTHROPIC_API_KEY")
+            raise HTTPException(status_code=503, detail=NO_CLAUDE_ACCESS)
         try:
             image = base64.b64decode(req.image, validate=False)
         except Exception:
@@ -160,11 +162,10 @@ def create_ink_router(coordinator: InkCoordinator) -> APIRouter:
             recognition = await recognize_ink(image, req.mime, req.context)
         except anthropic.RateLimitError:
             raise HTTPException(status_code=429, detail="Claude is rate limited")
-        except anthropic.APIStatusError as exc:
-            print(f"[Ink] Claude error {exc.status_code}: {exc.message[:300]}")
-            raise HTTPException(status_code=502, detail="Ink recognition failed")
         except Exception as exc:  # network errors, refusals, malformed output
-            print(f"[Ink] Recognition failed: {exc!r}")
+            print(f"[Ink] Failed: {log_text(exc)}")
+            if problem := access_problem(exc):
+                raise HTTPException(status_code=503, detail=problem)
             raise HTTPException(status_code=502, detail="Ink recognition failed")
 
         result = {

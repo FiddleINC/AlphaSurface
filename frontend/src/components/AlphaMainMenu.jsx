@@ -64,10 +64,43 @@ export function AlphaMainMenu() {
 
   const handleLoad = () => {
     const input = Object.assign(document.createElement("input"), { type: "file", accept: ".tldr" })
-    input.onchange = e => {
-      const reader = new FileReader()
-      reader.onload = ev => loadSnapshot(editor.store, JSON.parse(ev.target.result))
-      reader.readAsText(e.target.files[0])
+    input.onchange = async () => {
+      try {
+        const snapshot = JSON.parse(await input.files[0].text())
+        // loadSnapshot ignores JSON it doesn't know, and loads a canvas without pages as a blank board.
+        const doc = snapshot.document ?? snapshot
+        const records = Object.values(doc.store ?? {})
+        if (!records.some(r => r?.typeName === "page")) throw new Error("No canvas pages in the file")
+        // loadSnapshot clears the board first and leaves that step in undo history when a record is bad, so check them all before it.
+        const { schema } = editor.store
+        const migrated = schema.migrateStoreSnapshot(doc)
+        if (migrated.type === "error") throw new Error(migrated.reason)
+        for (const record of Object.values(migrated.value)) {
+          schema.validateRecord(editor.store, record, "initialize", null)
+          // Stroke points are encoded text that validation doesn't decode, so outline each stroke to prove it can be drawn.
+          // Only strokes: tldraw outlines arrows and text from the live board, where the file's shapes are not yet.
+          if (record.props?.segments) editor.getShapeUtil(record).getGeometry(record)
+        }
+        // A shape inside itself is refused by the load, but still reaches the browser's saved copy, which then hangs on open.
+        for (const record of Object.values(migrated.value)) {
+          const seen = new Set()
+          for (let r = record; r?.typeName === "shape"; r = migrated.value[r.parentId]) {
+            if (seen.has(r.id)) throw new Error("A shape is inside itself")
+            seen.add(r.id)
+          }
+        }
+        // Some bad content (such as damaged text) only fails once it is on the board, so be ready to put the old board back.
+        const mark = editor.markHistoryStoppingPoint("load")
+        try {
+          loadSnapshot(editor.store, snapshot)
+        } catch (err) {
+          editor.bailToMark(mark)
+          throw err
+        }
+      } catch (err) {
+        console.error("[AlphaSurface] Load failed", err)
+        window.alert("Could not load this file. It is damaged or not a saved canvas. Your board has not changed.")
+      }
     }
     input.click()
   }

@@ -1,0 +1,38 @@
+name: Board
+
+on:
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled, milestoned, demilestoned]
+  issue_comment: # Codex reports its result by editing its comment
+    types: [created, edited]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    - cron: "41 * * * *" # catches the rest, such as a "blocked by" link or a label on a pull request (GitHub blocks pull_request_target in public repositories)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  checks: read
+
+# One run at a time. Extra events wait as a single run, which reads the latest state.
+concurrency:
+  group: board
+
+jobs:
+  board:
+    name: Update the queue
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/factory_board.py

@@ -38,7 +38,7 @@ from brain.canvas_agent import CanvasAgent  # noqa: E402
 from dispatcher import register_handler, run_dispatcher  # noqa: E402
 from ink.api import InkCoordinator, create_ink_router  # noqa: E402
 from sub_agents import find_empty_note_position  # noqa: E402
-from model_config import has_openai_credentials  # noqa: E402
+from model_config import NO_CLAUDE_ACCESS, has_openai_credentials  # noqa: E402
 from tools.snapshot import apply_snapshot  # noqa: E402
 from voice.realtime import create_voice_router  # noqa: E402
 
@@ -101,7 +101,7 @@ async def lifespan(app: FastAPI):
         lambda p: _run_subagent("Deep analysis", run_super_think, p, canvas_tools.canvas_state),
     )
     tasks = [asyncio.create_task(run_dispatcher()), asyncio.create_task(drain_canvas_actions())]
-    print(f"[App] Claude: {'ready' if agent.available else 'missing ANTHROPIC_API_KEY'} · "
+    print(f"[App] Claude: {'ready' if agent.available else NO_CLAUDE_ACCESS} · "
           f"Voice: {'ready' if has_openai_credentials() else 'off (no OPENAI_API_KEY)'}")
     yield
     await agent.stop()
@@ -140,6 +140,7 @@ async def websocket_endpoint(websocket: WebSocket):
     connected_clients.append(websocket)
     await websocket.send_text(json.dumps({"type": "ai_status", "payload": {
         "status": "idle" if agent.available else "disconnected",
+        "detail": "" if agent.available else NO_CLAUDE_ACCESS,
         "voice": has_openai_credentials(),
         "mode": agent.mode,
     }}))
@@ -170,7 +171,7 @@ async def websocket_endpoint(websocket: WebSocket):
             elif msg_type == "ink_ask":
                 if not ink_coordinator.ask(payload):
                     await websocket.send_text(json.dumps({"type": "ai_status", "payload": {
-                        "status": "disconnected", "detail": "Claude is not configured (ANTHROPIC_API_KEY)",
+                        "status": "disconnected", "detail": NO_CLAUDE_ACCESS,
                     }}))
 
     except WebSocketDisconnect:

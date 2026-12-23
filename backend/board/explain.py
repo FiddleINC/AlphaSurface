@@ -21,8 +21,8 @@ import anthropic
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from brain.claude import get_client, request_defaults
-from model_config import CLAUDE_EXPLAIN_EFFORT, CLAUDE_MODEL, has_claude_credentials
+from brain.claude import access_problem, get_client, log_text, request_defaults
+from model_config import CLAUDE_EXPLAIN_EFFORT, CLAUDE_MODEL, NO_CLAUDE_ACCESS, has_claude_credentials
 
 _MAX_IMAGE_BYTES = 6 * 1024 * 1024
 _MAX_ITEMS = 300
@@ -127,7 +127,7 @@ def create_board_router() -> APIRouter:
     @router.post("/explain")
     async def explain(req: ExplainRequest):
         if not has_claude_credentials():
-            raise HTTPException(status_code=503, detail="Explain needs ANTHROPIC_API_KEY")
+            raise HTTPException(status_code=503, detail=NO_CLAUDE_ACCESS)
         if not req.image and not any(i.text.strip() for i in req.items):
             raise HTTPException(status_code=400, detail="The board is empty")
         try:
@@ -136,11 +136,10 @@ def create_board_router() -> APIRouter:
             raise
         except anthropic.RateLimitError:
             raise HTTPException(status_code=429, detail="Claude is rate limited, try again shortly")
-        except anthropic.APIStatusError as exc:
-            print(f"[Explain] Claude error {exc.status_code}: {exc.message[:300]}")
-            raise HTTPException(status_code=502, detail="Could not summarize the board")
-        except Exception as exc:
-            print(f"[Explain] Failed: {exc!r}")
+        except Exception as exc:  # network errors, refusals, malformed output
+            print(f"[Explain] Failed: {log_text(exc)}")
+            if problem := access_problem(exc):
+                raise HTTPException(status_code=503, detail=problem)
             raise HTTPException(status_code=502, detail="Could not summarize the board")
         return {**ex.model_dump(), "markdown": to_markdown(ex, req.pageName)}
 
