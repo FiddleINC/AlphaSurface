@@ -13,8 +13,8 @@ Use `gh api` (REST) for GitHub. The repository should be checked out. If you can
 READING CODEX'S STATUS
 Codex keeps one comment on the pull request containing `<!-- codex-review-state:v1 {...} -->`. In its `code_review`: `commit_sha` is the version it reviewed, `status` says whether it is still running, and `has_any_findings` / `has_unresolved_findings` say what it found. The findings themselves are in its reviews and inline comments. A review counts only if its `commit_sha` is the pull request's current head commit. If the fields are missing or unclear, do not guess that the review passed.
 
-CHOOSE. Do this before installing anything. Take the oldest eligible pull request without `needs-human` that matches one of these, and handle it as described:
-A. It has `agent-changes-needed`, or a finished Codex review of the current head with findings you have not answered: FIX.
+CHOOSE. Do this before installing anything. To see what is next, run `GH_REPO=FiddleINC/AlphaSurface python3 .github/scripts/factory_board.py --print` on the latest `main`. Take the first pull request under "Fix next" that you may work on and handle it as A. If there is none, or the command fails, take the oldest eligible pull request without `needs-human` that matches one of these, and handle it as described:
+A. It has `agent-changes-needed`, a finished Codex review of the current head with findings you have not answered, failing CI on the current head, or merge conflicts with `main`: FIX.
 B. A finished Codex review of the current head with no findings, and no `codex-passed` label: check that all CI checks on the head are green, add the label `codex-passed`, and end the run.
 C. No Codex review of the current head, finished or running, ten minutes or more after it was pushed, and no review requested in the last hour: remove `codex-passed` if present, comment `@codex review`, wait for it as in FIX step 6, and end the run.
 If nothing matches, end the run with the single line "Nothing to fix."

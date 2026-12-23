@@ -1,11 +1,13 @@
-"""Rewrite one GitHub issue so it always says what needs the owner, what can merge and what is next.
+"""The agents' work queue: one section per agent, and the first item is what that agent picks up next.
 
-Everything here is worked out from GitHub each time. Nothing is stored, so the board can't drift.
+With --print it shows the queue as it is now. Without, it rewrites the board issue.
+Everything is worked out from GitHub each time. Nothing is stored, so the queue can't drift.
 """
 import json
 import os
 import re
 import subprocess
+import sys
 import time
 from collections import defaultdict
 
@@ -18,18 +20,15 @@ CI = {"Backend tests", "Frontend lint and build", "Browser tests"}
 OWNER_ONLY = (".github/", ".claude/", "docs/factory/", "CLAUDE.md", "AGENTS.md",
               "backend/prompts/", "backend/brain/modes.py", "backend/model_config.py")
 SECTIONS = {
-    "Needs you": "Nothing. The agents can carry on.",
-    "Ready to merge": "Nothing.",
-    "In review": "Nothing.",
-    "Being built": "Nothing.",
-    "Up next": "Nothing is ready to build.",
-    "Blocked": "Nothing.",
-    "Needs triage": "Nothing.",
-}
-NOTES = {
-    "Ready to merge": "Every check passed. The scout reads the change once more, then merges it.",
-    "Up next": "Builders take these from the top.",
-    "Blocked": "Each moves on by itself once the tickets it waits for are closed.",
+    "Merge next": "For the scout: every check passed. Read the change, then merge it.",
+    "Fix next": "For the fixer.",
+    "Inspect next": "For the inspector: CI and Codex passed.",
+    "Build next": "For builders, and any session looking for work.",
+    "Triage next": "For the scout: not ready to build.",
+    "Being built": "Taken. Leave these alone.",
+    "Waiting for checks": "Nothing to pick up until these finish.",
+    "Waiting for the owner": "Not for agents.",
+    "Blocked": "Not for agents yet. Each moves on by itself once the tickets it waits for are closed.",
 }
 
 
@@ -78,31 +77,31 @@ def place_pull(pr, owner):
         (ci == "failed", "failing checks"),
         (pr["mergeable"] is False, "merge conflicts"),
         (codex == "findings", "Codex's findings"),
-        (inspector == "CHANGES NEEDED", "the inspector's findings"),
+        (inspector == "CHANGES NEEDED" or "agent-changes-needed" in names, "the inspector's findings"),
     ] if wrong]
     waiting = [text for missing, text in [
         (ci == "running", "CI"),
         (pr["mergeable"] is None, "GitHub's check for merge conflicts"),
         (codex == "waiting", "Codex"),
-        (by_agents and inspector == "waiting", "the inspector"),
     ] if missing]
-    state = "; ".join(part for part in [
-        "to fix: " + ", ".join(to_fix) if to_fix else "",
-        "waiting for " + ", ".join(waiting) if waiting else "",
-    ] if part)
 
     if "needs-human" in names or inspector == "NEEDS HUMAN":
-        return "Needs you", f"decide on this pull request ({state or 'all checks passed'})"
-    if state:
-        return "In review", state
+        return "Waiting for the owner", "decide on this pull request"
+    if to_fix:
+        why = "to fix: " + ", ".join(to_fix)
+        return ("Fix next", why) if by_agents else ("Being built", f"{why}, by the session that opened it")
+    if waiting:
+        return "Waiting for checks", ", ".join(waiting)
+    if by_agents and inspector == "waiting":
+        return "Inspect next", ""
     if pr["blockers"]:
         return "Blocked", "all checks passed, but its ticket is waiting for " + ", ".join(f"#{n}" for n in pr["blockers"])
     if not by_agents:
-        return "Needs you", "review and merge: all checks passed, and agents only merge their own work"
+        return "Waiting for the owner", "review and merge: all checks passed, and agents only merge their own work"
     owner_only = [path for path in pr["files"] if path.startswith(OWNER_ONLY)]
     if owner_only:
-        return "Needs you", f"review and merge: all checks passed, and it changes `{owner_only[0]}`"
-    return "Ready to merge", "all checks passed"
+        return "Waiting for the owner", f"review and merge: all checks passed, and it changes `{owner_only[0]}`"
+    return "Merge next", ""
 
 
 def place_issue(issue, owner):
@@ -112,14 +111,14 @@ def place_issue(issue, owner):
     if "needs-human" in names:
         # Anyone can open an issue here, so only the owner's own text is repeated.
         why = re.search(r"\*\*Why a person:\*\* (.+?[.!?])(?:\s|$)", issue["body"] or "")
-        return "Needs you", why[1] if why and issue["user"]["login"] == owner else "decide"
+        return "Waiting for the owner", why[1] if why and issue["user"]["login"] == owner else "decide"
     if "agent-building" in names:
         return "Being built", ""
     if "agent-in-review" in names:
-        return "In review", "no open pull request found, so the label is probably wrong"
+        return "Triage next", "labelled in review, but it has no open pull request"
     if "agent-ready" in names:
-        return "Up next", ""
-    return "Needs triage", ""
+        return "Build next", ""
+    return "Triage next", ""
 
 
 def priority(item):
@@ -133,23 +132,14 @@ def line(item, why):
     return " · ".join([f"[#{item['number']}]({item['html_url']}) {title}", *filter(None, notes)])
 
 
-def next_steps(sections, open_pulls):
-    """The one thing to do now, for the owner and for the agents. Same limits as docs/factory/builder.md."""
-    def first(name):
-        return line(*sections[name][0]) if sections[name] else ""
-
-    building = [item for item, _ in sections["Being built"] if "head" not in item]  # tickets, not draft pull requests
-    if len(building) >= 3 or open_pulls + len(building) >= 5:
-        build = f"nothing new for now: open pull requests: {open_pulls}, tickets being built: {len(building)} (limits: 5 together, 3 being built)"
-    else:
-        build = first("Up next") or "nothing is ready"
-    return "\n".join([
-        "## Do this next",
-        f"- **You:** {first('Needs you') or 'nothing'}",
-        f"- **Merge:** {first('Ready to merge') or 'nothing has passed everything yet'}",
-        f"- **Review or fix:** {first('In review') or 'nothing'}",
-        f"- **Build:** {build}",
-    ])
+def build_pause(issues, open_pulls, in_pull):
+    """Same limits as docs/factory/builder.md."""
+    building = [issue["number"] for issue in issues if "agent-building" in labels(issue)]
+    total = open_pulls + len(set(building) - in_pull)
+    if len(building) < 3 and total < 5:
+        return ""
+    return (f"**Paused: start nothing new.** Tickets being built: {len(building)} (limit 3). "
+            f"Those and open pull requests together: {total} (limit 5). Finish the work above first.")
 
 
 def render(issues, pulls, owner):
@@ -166,21 +156,19 @@ def render(issues, pulls, owner):
         if "tracker" in labels(issue):
             continue
         section, why = place_issue(issue, owner)
-        if issue["number"] in in_pull and section != "Needs you":
+        if issue["number"] in in_pull and section != "Waiting for the owner":
             continue  # its pull request is already on the board
         placed[section].append((issue, why))
 
-    out = ["Updated by itself when a ticket or pull request changes, and every hour. Edits here are overwritten."]
-    for items in placed.values():
-        # Pull requests go first within a priority: finishing one frees a place for new work.
-        items.sort(key=lambda pair: (priority(pair[0]), "head" not in pair[0], pair[0]["number"]))
-    out.append(next_steps(placed, len(pulls)))
-    for section, empty in SECTIONS.items():
-        items = placed[section]
-        out.append(f"## {section} ({len(items)})")
-        if items and section in NOTES:
-            out.append(NOTES[section])
-        out.append("\n".join(f"{i}. {line(*pair)}" for i, pair in enumerate(items, 1)) or empty)
+    out = ["What each agent picks up next: the first item in its section. Updated by itself when a ticket or pull "
+           "request changes, and every hour. Edits here are overwritten."]
+    pause = build_pause(issues, len(pulls), in_pull)
+    for section, note in SECTIONS.items():
+        items = sorted(placed[section], key=lambda pair: (priority(pair[0]), pair[0]["number"]))
+        out += [f"## {section} ({len(items)})", note]
+        if section == "Build next" and pause:
+            out.append(pause)
+        out.append("\n".join(f"{i}. {line(*pair)}" for i, pair in enumerate(items, 1)) or "Nothing.")
     return "\n\n".join([*out, f"---\n_Written by `.github/workflows/board.yml`._\n{MARKER}"])
 
 
@@ -213,9 +201,12 @@ def main():
     repo = f"repos/{os.environ['GH_REPO']}"
     issues, pulls = fetch(repo)
     body = render(issues, pulls, os.environ["GH_REPO"].split("/")[0])
+    if "--print" in sys.argv:
+        print(body)
+        return
     board = next((i for i in issues if i["user"]["login"] == BOT and MARKER in (i["body"] or "")), None)
     if board is None:
-        board = gh(f"{repo}/issues", data={"title": "Board: what needs you, what can merge, what is next",
+        board = gh(f"{repo}/issues", data={"title": "Board: what each agent picks up next",
                                            "body": body, "labels": ["tracker"]})
         # Pinning is a convenience: the board works without it, and the owner can pin it by hand.
         subprocess.run(["gh", "issue", "pin", str(board["number"])])
