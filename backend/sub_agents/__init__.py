@@ -2,8 +2,7 @@
 
 import asyncio
 
-import anthropic
-
+from brain.claude import access_problem
 from tools.placement import find_free_spot
 from tools.state import canvas_state
 
@@ -39,13 +38,7 @@ async def emit_failure_note(broadcast_fn, agent_name: str, error: Exception | st
         user_text = "Temporary capacity limit. Please try again in a moment."
     elif "Timeout" in type(error).__name__ or kind == "timeout_error":  # SDK, HTTP library and built-in timeouts
         user_text = "That took too long. Try a shorter prompt or retry now."
-    elif (
-        status in (401, 403)
-        or kind in ("authentication_error", "permission_error")
-        or isinstance(error, anthropic.CredentialsError)
-        # With no API key configured, the SDK raises a plain TypeError.
-        or "Could not resolve authentication method" in str(error)
-    ):
+    elif access_problem(error):
         user_text = "Authorization issue detected. Please verify provider credentials."
     else:
         user_text = "Could not complete that request. Please retry with a clearer prompt."

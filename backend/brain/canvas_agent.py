@@ -29,7 +29,7 @@ from model_config import CLAUDE_AGENT_EFFORT, CLAUDE_MODEL, has_claude_credentia
 from prompts.loader import load_prompt
 from tools import AGENT_TOOLS, canvas_state
 
-from .claude import get_client, request_defaults, text_of
+from .claude import access_problem, get_client, log_text, request_defaults, text_of
 from .modes import DEFAULT_MODE, mode_line, normalize_mode
 from .tool_schema import ToolBox
 
@@ -139,7 +139,7 @@ class CanvasAgent:
         while not self._queue.empty():
             turn = await self._queue.get()
             self.busy = True
-            reply, detail = "", ""
+            reply, detail, status = "", "", "idle"
             try:
                 await self._status("thinking")
                 reply = await self.run_turn(turn)
@@ -147,15 +147,15 @@ class CanvasAgent:
                 detail = "Claude is rate limited, try again shortly"
             except anthropic.APIConnectionError:
                 detail = "Could not reach Claude"
-            except anthropic.APIStatusError as e:
-                print(f"[Agent] Claude error {e.status_code}: {e.message}")
-                detail = "Claude request failed"
             except Exception as e:
-                print(f"[Agent] Turn failed: {e!r}")
-                detail = "AI turn failed"
+                print(f"[Agent] Turn failed: {log_text(e)}")
+                if problem := access_problem(e):
+                    detail, status = problem, "disconnected"
+                else:
+                    detail = "Claude request failed" if isinstance(e, anthropic.APIStatusError) else "AI turn failed"
             finally:
                 self.busy = False
-            await self._status("idle", detail)
+            await self._status(status, detail)
             if self.on_reply and (reply or turn.reply_id):
                 await self.on_reply(reply or (f"Sorry, that didn't work: {detail}." if detail else ""), turn)
 
