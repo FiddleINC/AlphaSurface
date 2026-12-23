@@ -24,6 +24,9 @@ import { startRealtimeVoice } from "../voice/realtimeVoice"
 /** Access may work again: let handwriting try, instead of staying off until a reload. */
 const resumeInk = () => getInkState().status === "unavailable" && setInkState({ status: "idle", lastError: "" })
 
+// Longer than the first two reconnect attempts (after 1 s and 3 s), so a short drop stays quiet.
+const OFFLINE_NOTICE_MS = 5000
+
 const caption = (text) => text && setInkState({ caption: text, captionAt: Date.now() })
 
 export function AlphaSurfaceInner({ config }) {
@@ -32,6 +35,7 @@ export function AlphaSurfaceInner({ config }) {
   const [indicator, setIndicator] = useState(false)
   const [aiStatus, setAiStatus] = useState("disconnected")   // from the backend (Claude)
   const [aiProblem, setAiProblem] = useState("")             // why Claude can't be used, and how to fix it
+  const [offlineNotice, setOfflineNotice] = useState(false)  // the connection has been down for a while
   const [voiceState, setVoiceState] = useState(config.voiceEnabled ? "connecting" : "off") // Realtime session
   const [muted, setMuted] = useState(false)
   const [speakerMuted, setSpeakerMuted] = useState(false)
@@ -52,7 +56,7 @@ export function AlphaSurfaceInner({ config }) {
   // ── WebSocket connection ──────────────────────────────────────────────────
   useEffect(() => {
     if (!editor) return
-    let socket, retryDelay = 1000, retryTimeout, disposed = false
+    let socket, retryDelay = 1000, retryTimeout, offlineTimeout, noticeShown = false, disposed = false
 
     function connect() {
       if (disposed) return
@@ -61,6 +65,13 @@ export function AlphaSurfaceInner({ config }) {
 
       socket.onopen = () => {
         retryDelay = 1000
+        clearTimeout(offlineTimeout)
+        offlineTimeout = undefined
+        if (noticeShown) {
+          noticeShown = false
+          setOfflineNotice(false)
+          caption("Reconnected. You're back online.")
+        }
         setWs(socket)
         socket.send(JSON.stringify({ type: "set_mode", payload: { mode: getInkState().mode } }))
       }
@@ -99,6 +110,11 @@ export function AlphaSurfaceInner({ config }) {
         if (disposed) return
         setWs(null); wsRef.current = null; setAiStatus("disconnected"); setAiProblem("")
         resumeInk()
+        // Started once per outage: failed retries also end up here.
+        offlineTimeout ??= setTimeout(() => {
+          noticeShown = true
+          setOfflineNotice(true)
+        }, OFFLINE_NOTICE_MS)
         retryTimeout = setTimeout(() => {
           retryDelay = Math.min(retryDelay * 2, 30000)
           connect()
@@ -107,7 +123,7 @@ export function AlphaSurfaceInner({ config }) {
     }
 
     connect()
-    return () => { disposed = true; clearTimeout(retryTimeout); socket?.close() }
+    return () => { disposed = true; clearTimeout(retryTimeout); clearTimeout(offlineTimeout); socket?.close() }
   }, [editor])
 
   // ── Assistant mode → backend ────────────────────────────────────────────
@@ -241,7 +257,7 @@ export function AlphaSurfaceInner({ config }) {
         }} />
       )}
 
-      <InkToolbar sendMessage={sendMessage} connected={!!ws} aiProblem={aiProblem} />
+      <InkToolbar sendMessage={sendMessage} connected={!!ws} offlineNotice={offlineNotice} aiProblem={aiProblem} />
       <WelcomeCard
         sendMessage={sendMessage}
         syncBoard={() => sendCanvasSnapshot(editor, wsRef.current)}
