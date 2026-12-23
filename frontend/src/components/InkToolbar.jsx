@@ -56,8 +56,9 @@ function inkText(shape) {
 }
 
 const NO_BACKEND = "Can't reach the AI. Check that the backend is running."
+const OFFLINE = "The AI is offline. Your writing is still saved on this device. Reconnecting…"
 
-export function InkToolbar({ sendMessage, connected, aiProblem }) {
+export function InkToolbar({ sendMessage, connected, offlineNotice, aiProblem }) {
   const editor = useEditor()
   const ink = useInkState()
   const [toast, setToast] = useState("")
@@ -142,7 +143,7 @@ export function InkToolbar({ sendMessage, connected, aiProblem }) {
     ink.status === "reading" ? "Reading ink…"
     : ink.status === "tidying" ? "Tidying…"
     : ink.status === "unavailable" || ink.status === "rate_limited" ? ink.lastError
-    : toast || ink.caption || aiProblem || (selectedRead ? `Reads: ${selectedRead}` : "")
+    : toast || (offlineNotice && OFFLINE) || ink.caption || aiProblem || (selectedRead ? `Reads: ${selectedRead}` : "")
 
   return (
     <>
