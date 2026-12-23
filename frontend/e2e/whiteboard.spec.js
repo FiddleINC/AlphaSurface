@@ -1,6 +1,8 @@
 import { test, expect } from './fakeBackend'
 
 const LINE = [[300, 300], [420, 330], [520, 300]]
+const SIGN_IN = 'Sign in with `ant auth login`'
+const CHECK_BACKEND = /Check that the backend is running/
 
 /** Recognition result: one element of `kind` covering the ink that was sent. */
 const readAs = (transcript, element) => ({ rect }) => ({
@@ -88,13 +90,29 @@ test.describe('handwriting', () => {
     await expect.poll(() => board.types()).toEqual(['draw'])
   })
 
-  test('a missing Claude key is explained and drawing still works', async ({ board, backend, page }) => {
-    backend.recognition = 503
+  test('refused Claude access is explained, drawing still works, and reading resumes after a reconnect', async ({ board, backend, page }) => {
+    backend.recognition = { status: 503, detail: SIGN_IN }
     await board.open()
     await board.stroke(LINE)
-    await expect(page.getByText('Add ANTHROPIC_API_KEY to enable ink AI')).toBeVisible()
+    await expect(page.getByText(SIGN_IN)).toBeVisible()
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible()
     await board.stroke([[300, 450], [500, 460]])
     await expect.poll(() => board.types()).toEqual(['draw', 'draw'])
+
+    backend.recognition = readAs('hello', { kind: 'text' })
+    await backend.drop() // the restart the message asks for
+    await expect(page.getByText('Active', { exact: true })).toBeVisible()
+    await expect(page.getByText(SIGN_IN)).toBeHidden()
+    await board.stroke([[300, 550], [500, 560]])
+    await expect.poll(async () => (await board.shapes()).some(s => s.meta.ink?.text === 'hello')).toBe(true)
+  })
+
+  test('any other failure says the ink could not be read', async ({ board, backend, page }) => {
+    backend.recognition = { status: 502, detail: 'Ink recognition failed' }
+    await board.open()
+    await board.stroke(LINE)
+    await expect(page.getByText('Could not read that ink')).toBeVisible()
+    await expect(page.getByText('Active', { exact: true })).toBeVisible()
   })
 })
 
@@ -176,6 +194,39 @@ test.describe('first run', () => {
   })
 })
 
+test.describe('no Claude access', () => {
+  const example = page => page.getByRole('button', { name: /^Check my work/ })
+  const ask = page => page.getByRole('button', { name: 'Ask AI about the selection' })
+
+  test('an example and Ask AI say how to fix it, and still ask in case it is fixed', async ({ board, backend, page }) => {
+    await board.open('Start without voice', { firstRun: true })
+    backend.send('ai_status', { status: 'disconnected', detail: SIGN_IN })
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible()
+    await example(page).click()
+    await expect(page.getByText(SIGN_IN)).toBeVisible()
+    await expect.poll(() => backend.ofType('ink_ask').length).toBe(1)
+    await ask(page).click()
+    await expect.poll(() => backend.ofType('ink_ask').length).toBe(2)
+    await expect(page.getByText(SIGN_IN)).toBeVisible()
+    await expect(page.getByText(CHECK_BACKEND)).toBeHidden()
+
+    backend.send('ai_status', { status: 'idle' })
+    await expect(page.getByText('Active', { exact: true })).toBeVisible()
+  })
+
+  test('only an unreachable backend asks to check that it is running', async ({ board, backend, page }) => {
+    await board.open('Start without voice', { firstRun: true })
+    backend.down = true
+    await backend.drop()
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible()
+    await example(page).click()
+    await expect(page.getByText(CHECK_BACKEND)).toBeVisible()
+    await ask(page).click()
+    await expect(page.getByText("Can't reach the AI. Check that the backend is running.")).toBeVisible()
+    expect(backend.ofType('ink_ask')).toEqual([])
+  })
+})
+
 test.describe('modes', () => {
   const lastMode = backend => backend.ofType('set_mode').at(-1)?.payload.mode
 
@@ -245,7 +296,7 @@ test.describe('Explain my board', () => {
     await board.stroke(LINE)
     await expect.poll(() => board.types()).toEqual(['draw'])
     await explain(page).click()
-    await expect(page.getByText('Explain needs ANTHROPIC_API_KEY')).toBeVisible()
+    await expect(page.getByText('Claude access is not set up.')).toBeVisible()
     backend.explanation = { title: 'Better', overview: 'Worked.', markdown: '# Better' }
     await page.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByText('Worked.')).toBeVisible()

@@ -63,24 +63,35 @@ Forked from the open-source [AlphaSurface](https://github.com/adr1en360/AlphaSur
 
 - Python 3.12+ with [uv](https://docs.astral.sh/uv/)
 - Node.js 18+
-- An [Anthropic API key](https://console.anthropic.com) (required)
+- A [Claude Console](https://platform.claude.com) account (required). Sign in with the [`ant` command-line tool](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart), or use an API key
 - An [OpenAI API key](https://platform.openai.com) with Realtime API access (optional; enables voice)
 
-### 1. Backend
+### 1. Claude access
+
+Sign in once, on the computer that runs the backend:
+
+```bash
+ant auth login
+```
+
+This opens your browser and saves the sign-in on that computer, where the Claude library finds it. AlphaSurface never reads or stores it itself.
+
+**Backup: an API key.** Put `ANTHROPIC_API_KEY=your_anthropic_key` in `backend/.env`. If both are set, the key is used, so remove the key to use the sign-in.
+
+If the app says Claude rejected the key or the sign-in expired, sign in again or replace the key, then restart the backend.
+
+### 2. Backend
 
 ```bash
 cd backend
 uv sync
-cat > .env <<'EOF'
-ANTHROPIC_API_KEY=your_anthropic_key
-OPENAI_API_KEY=your_openai_key      # optional: without it, voice is off
-EOF
+echo 'OPENAI_API_KEY=your_openai_key' >> .env   # optional: without it, voice is off
 uv run uvicorn main:app --reload --port 8000
 ```
 
-Check it: `curl localhost:8000/health` → `{"claude": true, "voice": true, …}`
+Check it: `curl localhost:8000/health` → `{"claude": true, "voice": true, …}`. `claude` is true when a key or sign-in is found; Claude checks it on first use.
 
-### 2. Frontend
+### 3. Frontend
 
 ```bash
 cd frontend
@@ -113,7 +124,7 @@ All settings are environment variables in `backend/.env`.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none (required) | Claude |
+| `ANTHROPIC_API_KEY` | none | Claude, instead of the `ant auth login` sign-in |
 | `OPENAI_API_KEY` | none | Voice (Realtime API); stays on the server |
 | `ALPHASURFACE_CLAUDE_MODEL` | `claude-opus-5-5` | Model for the canvas agent, research and deep analysis |
 | `ALPHASURFACE_AGENT_EFFORT` | `low` | Agent effort (`low`…`max`); low keeps spoken replies fast |

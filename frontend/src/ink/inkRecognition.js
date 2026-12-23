@@ -102,6 +102,7 @@ async function recognizeCluster(editor, strokes) {
   if (!res.ok) {
     const err = new Error(`recognize failed: ${res.status}`)
     err.status = res.status
+    err.detail = (await res.json().catch(() => null))?.detail
     throw err
   }
   return { result: await res.json(), bounds }
@@ -159,8 +160,8 @@ async function runPass(editor, onlyIds = null) {
         lastError: "",
       })
     } catch (err) {
-      if (err.status === 503) {
-        setInkState({ status: "unavailable", pending: 0, lastError: "Add ANTHROPIC_API_KEY to enable ink AI" })
+      if (err.status === 503 && err.detail) { // no access to Claude; the backend says how to fix it
+        setInkState({ status: "unavailable", pending: 0, lastError: err.detail })
         return
       }
       if (err.status === 429) {
@@ -169,7 +170,7 @@ async function runPass(editor, onlyIds = null) {
         return
       }
       console.warn("[Ink] Recognition failed", err)
-      setInkState({ lastError: "Could not read that ink" })
+      setInkState({ caption: "Could not read that ink", captionAt: Date.now() })
     }
   }
   setInkState({ status: "idle", pending: 0 })
