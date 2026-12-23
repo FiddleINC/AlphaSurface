@@ -1,0 +1,43 @@
+name: Security scan
+
+# Not on pull requests: their token can't file tickets, and old findings would block unrelated work.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: security-scan
+
+jobs:
+  scan:
+    name: Scan and file tickets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The scanners get a read-only copy of the code and never see the token.
+      - name: Dependencies and secrets (Trivy)
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -w /src
+          mirror.gcr.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          fs --scanners vuln,secret --include-dev-deps --ignore-unfixed --severity HIGH,CRITICAL
+          --quiet --format json . > "$RUNNER_TEMP/trivy.json"
+      - name: Code, Dockerfile and workflows (Semgrep)
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -w /src
+          semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+          semgrep scan --config p/default --metrics=off --quiet --json . > "$RUNNER_TEMP/semgrep.json"
+      - name: File tickets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 .github/scripts/security_tickets.py "$RUNNER_TEMP/trivy.json" "$RUNNER_TEMP/semgrep.json"
