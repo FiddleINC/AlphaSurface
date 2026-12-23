@@ -281,6 +281,31 @@ test.describe('Save and load canvas', () => {
     await expect.poll(async () => (await board.shapes()).map(s => s.id)).toEqual([saved.id])
   })
 
+  test('a canvas with every kind of shape loads onto an empty board', async ({ board, page }) => {
+    await board.open()
+    await board.stroke(LINE)
+    await expect.poll(() => board.types()).toEqual(['draw'])
+    // Shapes such as arrows look themselves up on the board, where the file's shapes are not yet.
+    const count = await page.evaluate(() => {
+      const editor = window.__alphaEditor
+      const richText = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }] }
+      const segments = editor.getCurrentPageShapes()[0].props.segments
+      const props = { draw: { segments }, highlight: { segments }, arrow: { richText, end: { x: 90, y: 40 } }, geo: { richText }, note: { richText }, text: { richText } }
+      const types = Object.keys(editor.shapeUtils).filter(t => t !== 'group' && t !== 'draw')
+      editor.createShapes(types.map((type, i) => ({ type, x: 100 * i, y: 100, props: props[type] ?? {} })))
+      editor.groupShapes(editor.getCurrentPageShapes().filter(s => ['geo', 'note'].includes(s.type)))
+      return editor.getCurrentPageShapes().length
+    })
+    const file = await save(page)
+    await page.evaluate(() => window.__alphaEditor.deleteShapes([...window.__alphaEditor.getCurrentPageShapeIds()]))
+    await expect.poll(() => board.types()).toEqual([])
+    const messages = []
+    page.on('dialog', dialog => { messages.push(dialog.message()); return dialog.accept() })
+    await load(page, file)
+    await expect.poll(async () => messages.length || (await board.types()).length).toBe(count)
+    expect(messages).toEqual([])
+  })
+
   // Each makes a file from a real saved canvas.
   const BAD_FILES = {
     'that is not JSON': saved => saved.slice(0, -20),
@@ -299,6 +324,17 @@ test.describe('Save and load canvas', () => {
     'with an unknown shape type': saved => {
       const canvas = JSON.parse(saved)
       Object.values(canvas.document.store).find(r => r.typeName === 'shape').type = 'oops'
+      return JSON.stringify(canvas)
+    },
+    'with a corrupted stroke': saved => {
+      const canvas = JSON.parse(saved)
+      const [segment] = Object.values(canvas.document.store).find(r => r.typeName === 'shape').props.segments
+      segment.path = '!' + segment.path.slice(1)
+      return JSON.stringify(canvas)
+    },
+    'with an empty stroke': saved => {
+      const canvas = JSON.parse(saved)
+      Object.values(canvas.document.store).find(r => r.typeName === 'shape').props.segments = []
       return JSON.stringify(canvas)
     },
   }

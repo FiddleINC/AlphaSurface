@@ -75,7 +75,12 @@ export function AlphaMainMenu() {
         const { schema } = editor.store
         const migrated = schema.migrateStoreSnapshot(doc)
         if (migrated.type === "error") throw new Error(migrated.reason)
-        for (const record of Object.values(migrated.value)) schema.validateRecord(editor.store, record, "initialize", null)
+        for (const record of Object.values(migrated.value)) {
+          schema.validateRecord(editor.store, record, "initialize", null)
+          // A record can be valid but impossible to draw, such as a stroke with corrupted points.
+          // shortcut: arrows are not checked, because tldraw can only outline one that is already on the board.
+          if (record.typeName === "shape" && record.type !== "arrow") editor.getShapeUtil(record).getGeometry(record)
+        }
         loadSnapshot(editor.store, snapshot)
       } catch (err) {
         console.error("[AlphaSurface] Load failed", err)
