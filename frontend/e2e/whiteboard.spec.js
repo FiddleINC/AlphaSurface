@@ -4,6 +4,8 @@ import { test, expect } from './fakeBackend'
 const LINE = [[300, 300], [420, 330], [520, 300]]
 const SIGN_IN = 'Sign in with `ant auth login`'
 const CHECK_BACKEND = /Check that the backend is running/
+const AI_OFFLINE = 'The AI is offline. Your writing is still saved on this device. Reconnecting…'
+const BACK_ONLINE = "Reconnected. You're back online."
 
 /** Recognition result: one element of `kind` covering the ink that was sent. */
 const readAs = (transcript, element) => ({ rect }) => ({
@@ -533,6 +535,54 @@ test.describe('connection', () => {
     await expect(page.getByText('Offline', { exact: true })).toBeVisible()
     await expect(page.getByText('Active', { exact: true })).toBeVisible()
     expect(backend.connections).toBeGreaterThan(before)
+  })
+
+  test('a short drop that recovers by itself shows no message', async ({ board, backend, page }) => {
+    await page.clock.install()
+    await board.open()
+    await backend.drop()
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible()
+    await expect(page.getByText('Active', { exact: true })).toBeVisible()
+    await expect(page.getByText(BACK_ONLINE)).toBeHidden()
+    await page.clock.fastForward(6000) // past the moment the message would have appeared
+    await expect(page.getByText(AI_OFFLINE)).toBeHidden()
+  })
+
+  test('a long drop is explained while it lasts, and the return is announced once', async ({ board, backend, page }) => {
+    await page.clock.install()
+    await board.open()
+    backend.down = true
+    backend.recognition = { status: 502, detail: 'Bad gateway' }
+    await backend.drop()
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible()
+    await expect(page.getByText(AI_OFFLINE)).toBeHidden()
+    await page.clock.fastForward(5000)
+    await expect(page.getByText(AI_OFFLINE)).toBeVisible()
+
+    // Writing on fails to be read, which must not replace the explanation.
+    await board.stroke(LINE)
+    await expect.poll(() => backend.recognizeCalls.length).toBeGreaterThan(0)
+    await expect(page.getByText(AI_OFFLINE)).toBeVisible()
+    await expect(page.getByText('Could not read that ink')).toBeHidden()
+
+    // Failed retries don't announce a return.
+    for (let i = 0; i < 3; i++) {
+      await page.clock.fastForward(30000)
+      await expect(page.getByText(AI_OFFLINE)).toBeVisible()
+      await expect(page.getByText(BACK_ONLINE)).toBeHidden()
+    }
+
+    backend.down = false
+    await page.clock.fastForward(30000)
+    await expect(page.getByText(BACK_ONLINE)).toBeVisible()
+    await expect(page.getByText(AI_OFFLINE)).toBeHidden()
+    await page.clock.fastForward(8000)
+    await expect(page.getByText(BACK_ONLINE)).toBeHidden()
+
+    await backend.drop() // a later short drop is quiet again
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible()
+    await expect(page.getByText('Active', { exact: true })).toBeVisible()
+    await expect(page.getByText(BACK_ONLINE)).toBeHidden()
   })
 
   test('without voice access the board still opens and says why', async ({ board, page }) => {
