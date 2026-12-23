@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "any",
-  "background_color": "#0b0b10",
-  "theme_color": "#0b0b10",
+  "background_color": "#1d3f91",
+  "theme_color": "#1d3f91",
   "categories": ["productivity", "education"],
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },

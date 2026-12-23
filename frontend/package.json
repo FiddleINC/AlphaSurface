@@ -11,6 +11,8 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "@fontsource/hind": "^5.3.1",
+    "@fontsource/kalam": "^5.3.1",
     "@openai/agents": "0.21.0",
     "jspdf": "^4.2.0",
     "lucide-react": "^0.577.0",

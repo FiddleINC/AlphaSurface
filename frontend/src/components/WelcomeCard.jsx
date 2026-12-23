@@ -4,14 +4,13 @@
 // what the product does instead of a blank canvas. Reopen it from the main
 // menu ("Show examples").
 
+import { useCallback } from "react"
 import { createShapeId, toRichText, useEditor } from "tldraw"
 import { Calculator, CircleHelp, ClipboardCheck, PenLine } from "lucide-react"
 
 import { askAboutShapes } from "../ink/askAi"
 import { setInkState, useInkState } from "../ink/inkStore"
 import { MODE_INFO, MODE_ORDER } from "./modeInfo"
-
-const font = "'Inter','Segoe UI',system-ui,sans-serif"
 
 const EXAMPLES = [
   {
@@ -54,6 +53,17 @@ function close(caption = "") {
 export function WelcomeCard({ sendMessage, syncBoard, aiConnected }) {
   const editor = useEditor()
   const { welcomeOpen, mode } = useInkState()
+
+  // showModal() keeps focus inside and the board out of reach until it closes.
+  const openDialog = useCallback((dialog) => {
+    if (!dialog) return
+    // tldraw hears keys on its container; Escape here must not change the drawing tool.
+    const keepKeys = (e) => e.stopPropagation()
+    dialog.addEventListener("keydown", keepKeys)
+    dialog.showModal()
+    return () => { dialog.removeEventListener("keydown", keepKeys); editor.focus() }
+  }, [editor])
+
   if (!welcomeOpen) return null
 
   const runExample = async (example) => {
@@ -68,76 +78,45 @@ export function WelcomeCard({ sendMessage, syncBoard, aiConnected }) {
     catch (err) { console.warn("[Welcome] Example failed", err) }
   }
 
-  const info = MODE_INFO[mode]
-
   return (
-    <div style={{
-      position: "fixed", inset: 0, zIndex: 10000, display: "flex", alignItems: "center",
-      justifyContent: "center", padding: 16, background: "rgba(0,0,0,0.35)", fontFamily: font,
-    }}>
-      <div role="dialog" aria-label="Try an example" style={{
-        width: "min(460px, 100%)", maxHeight: "calc(100dvh - 32px)", overflowY: "auto",
-        background: "#121218", color: "#f4f4f5", borderRadius: 22, padding: "22px 20px 16px",
-        border: "1px solid rgba(255,255,255,0.08)", boxShadow: "0 12px 40px rgba(0,0,0,0.5)",
-      }}>
-        <h2 style={{ margin: 0, fontSize: 20 }}>Try one</h2>
-        <p style={{ margin: "6px 0 14px", color: "rgba(255,255,255,0.62)", fontSize: 14, lineHeight: 1.5 }}>
-          Tap an example to see the AI respond on the board. Or just start writing.
-        </p>
+    <dialog
+      ref={openDialog}
+      className="book welcome"
+      aria-label="Try an example"
+      onCancel={(e) => { e.preventDefault(); close() }}
+    >
+      <section>
+        <h2>Try one</h2>
+        <p>Tap an example and the AI answers on the board.</p>
+        {EXAMPLES.map(ex => (
+          <button key={ex.id} type="button" className="example" onClick={() => runExample(ex)}>
+            <ex.Icon size={24} />
+            <span>
+              {ex.title}
+              <small>{ex.text.replace("\n", ", ")}</small>
+            </span>
+          </button>
+        ))}
+      </section>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {EXAMPLES.map(ex => (
-            <button key={ex.id} type="button" onClick={() => runExample(ex)} style={{
-              display: "flex", alignItems: "center", gap: 14, textAlign: "left", padding: "12px 14px",
-              minHeight: 64, borderRadius: 16, border: "1px solid rgba(255,255,255,0.08)",
-              background: "rgba(255,255,255,0.04)", color: "inherit", cursor: "pointer",
-              fontFamily: font, touchAction: "manipulation",
-            }}>
-              <ex.Icon size={24} color="#c4b5fd" style={{ flexShrink: 0 }} />
-              <span style={{ flex: 1 }}>
-                <span style={{ display: "block", fontWeight: 600, fontSize: 15 }}>{ex.title}</span>
-                <span style={{ display: "block", fontSize: 13, color: "rgba(255,255,255,0.6)", marginTop: 2 }}>
-                  “{ex.text.replace("\n", ", ")}”
-                </span>
-              </span>
-            </button>
-          ))}
+      <section>
+        <p id="welcome-mode">How should the AI help? You can change this later.</p>
+        <div className="modes" role="radiogroup" aria-labelledby="welcome-mode">
+          {MODE_ORDER.map(m => {
+            const { label, Icon } = MODE_INFO[m]
+            return (
+              <label key={m}>
+                <input type="radio" name="welcome-mode" checked={m === mode} onChange={() => setInkState({ mode: m })} />
+                <Icon size={20} /> {label}
+              </label>
+            )
+          })}
         </div>
-
-        <div style={{ marginTop: 16, fontSize: 13, color: "rgba(255,255,255,0.62)" }}>
-          <div style={{ marginBottom: 8 }}>
-            How should the AI help? You can change this anytime from the dock.
-          </div>
-          <div role="radiogroup" aria-label="AI mode" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {MODE_ORDER.map(m => {
-              const { label, Icon } = MODE_INFO[m]
-              const on = m === mode
-              return (
-                <button key={m} type="button" role="radio" aria-checked={on}
-                  onClick={() => setInkState({ mode: m })}
-                  style={{
-                    display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "0 12px",
-                    borderRadius: 999, border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600,
-                    background: on ? "rgba(139,92,246,0.3)" : "rgba(255,255,255,0.06)",
-                    color: on ? "#ddd6fe" : "rgba(255,255,255,0.8)", touchAction: "manipulation",
-                  }}>
-                  <Icon size={15} /> {label}
-                </button>
-              )
-            })}
-          </div>
-          <div style={{ marginTop: 8 }}>{info.blurb}</div>
-        </div>
-
-        <button type="button" onClick={() => close()} style={{
-          display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%",
-          minHeight: 48, marginTop: 16, borderRadius: 14, border: "none", cursor: "pointer",
-          fontSize: 15, fontWeight: 600, background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.9)",
-          touchAction: "manipulation",
-        }}>
-          <PenLine size={18} /> Start with a blank board
+        <p>{MODE_INFO[mode].blurb}</p>
+        <button type="button" className="primary" onClick={() => close()}>
+          <PenLine size={20} /> Start with a blank board
         </button>
-      </div>
-    </div>
+      </section>
+    </dialog>
   )
 }

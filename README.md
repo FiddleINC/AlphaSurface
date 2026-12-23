@@ -171,6 +171,7 @@ frontend/
 ├── e2e/                    # Browser tests + the fake backend they use
 ├── src/
 │   ├── App.jsx, components/StartScreen.jsx
+│   ├── theme.css                     # Shared colours, fonts and corner sizes
 │   ├── agent/AlphaSurfaceInner.jsx   # WebSocket, snapshots, voice wiring, captions
 │   ├── voice/realtimeVoice.js        # OpenAI Realtime agent + use_whiteboard tool
 │   ├── ink/                          # Pen input, recognition, Tidy

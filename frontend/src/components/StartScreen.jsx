@@ -1,44 +1,37 @@
 // ── StartScreen ───────────────────────────────────────────────────────────────
 // One tap to start. The tap is also what lets browsers (iPad Safari in
 // particular) play the AI's voice and open the microphone.
-
-const card = {
-  width: "min(420px, calc(100vw - 32px))",
-  padding: "28px 24px",
-  borderRadius: 24,
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.08)",
-  color: "#f4f4f5",
-  fontFamily: "'Inter','Segoe UI',system-ui,sans-serif",
-  textAlign: "center",
-}
-
-const button = (primary) => ({
-  width: "100%", minHeight: 52, borderRadius: 14, border: "none", cursor: "pointer",
-  fontSize: 16, fontWeight: 600, marginTop: 12, touchAction: "manipulation",
-  background: primary ? "linear-gradient(90deg,#8b5cf6,#06b6d4)" : "rgba(255,255,255,0.08)",
-  color: primary ? "#fff" : "rgba(255,255,255,0.85)",
-})
+// Looks like an exercise book: the label on the cover, and a page of worked
+// ink marked in the AI's green pen. Styles are in theme.css.
 
 export function StartScreen({ onStart }) {
   return (
-    <div style={{
-      position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-      background: "#0b0b10", padding: 16,
-    }}>
-      <div style={card}>
-        <img src="/icons/icon.svg" alt="" width={64} height={64} style={{ borderRadius: 16 }} />
-        <h1 style={{ fontSize: 24, margin: "16px 0 8px" }}>Alpona</h1>
-        <p style={{ margin: 0, color: "rgba(255,255,255,0.6)", lineHeight: 1.5, fontSize: 15 }}>
-          Write and sketch with your pencil or finger. The AI reads your ink, answers next to it,
-          and you can talk to it while you draw.
-        </p>
-        <button style={button(true)} onClick={() => onStart({ voiceEnabled: true })}>
+    <div className="book cover">
+      <main className="label">
+        <h1>Alpona</h1>
+        <p>Write with your pencil or finger. The AI reads your ink and answers beside it.</p>
+        <button type="button" className="primary" onClick={() => onStart({ voiceEnabled: true })}>
           Start with voice
         </button>
-        <button style={button(false)} onClick={() => onStart({ voiceEnabled: false })}>
+        <button type="button" onClick={() => onStart({ voiceEnabled: false })}>
           Start without voice
         </button>
+      </main>
+      <div className="page" aria-hidden="true">
+        <p className="extra">
+          12 × 8 = 96
+          <span className="tick"><svg viewBox="0 0 56 48"><path d="M4 28C10 31 14 36 18 44C26 26 36 13 52 4" /></svg></span>
+        </p>
+        <p>3x + 5 = 20</p>
+        <p>
+          <span className="circled">
+            x = 4
+            <svg viewBox="0 0 150 96" preserveAspectRatio="none">
+              <path vectorEffect="non-scaling-stroke" d="M20 28C50 2 124 4 138 40C146 78 88 92 48 86C8 80 -6 44 32 20" />
+            </svg>
+          </span>
+        </p>
+        <p className="ai">Nearly. Put 4 back in for x and see what you get.</p>
       </div>
     </div>
   )

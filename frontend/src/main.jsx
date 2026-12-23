@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import React from 'react'
 import App from './App.jsx'
+import './theme.css'
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -16,9 +17,12 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ color: '#ef4444', background: '#020617', padding: '40px', fontFamily: 'sans-serif', height: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
-          <h2>Something went wrong.</h2>
-          <p style={{ color: '#94a3b8' }}>Please refresh the page.</p>
+        <div className="book cover closed">
+          <main className="label" role="alert">
+            <h1>Something went wrong</h1>
+            <p>Your board is saved on this device. Reload to open it again.</p>
+            <button type="button" className="primary" onClick={() => window.location.reload()}>Reload</button>
+          </main>
         </div>
       );
     }
