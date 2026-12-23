@@ -96,7 +96,7 @@ async function recognizeCluster(editor, strokes) {
       // Lead first: the backend names the cluster after the first id.
       shapeIds: [lead.id, ...strokes.filter(s => s !== lead).map(s => s.id)],
       context: nearbyContext(editor, bounds),
-      autoRespond: getInkState().autoRespond,
+      mode: getInkState().mode,
     }),
   })
   if (!res.ok) {

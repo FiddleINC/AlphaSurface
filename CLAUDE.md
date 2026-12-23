@@ -19,9 +19,11 @@ cd frontend && npm ci && npm run lint && npm run build && npm test
 
 ## How it fits together
 
-- Browser → backend over `/ws`: `canvas_snapshot`, `canvas_image`, `voice_request`, `ink_ask`. Handled in `backend/main.py`.
+- Browser → backend over `/ws`: `canvas_snapshot`, `canvas_image`, `voice_request`, `ink_ask`, `set_mode`. Handled in `backend/main.py`.
 - Backend → browser over `/ws`: `ai_status`, `ai_reply`, `voice_result` (handled in `agent/AlphaSurfaceInner.jsx`); every other type is a canvas action, handled in `canvas/canvasActions.js`.
 - Handwriting: strokes → pause → `ink/inkRecognition.js` → `POST /api/ink/recognize` → result stored in the lead stroke's `meta.ink`.
+- Modes (Tutor, Checker, Collaborator, Quiet): the rules live in `backend/brain/modes.py`, the labels in `components/modeInfo.js`.
+- "Explain my board": `board/explainBoard.js` → `POST /api/board/explain` → `ExplainPanel.jsx`.
 - Claude's tools put actions on `canvas_action_queue`; `main.py` broadcasts them.
 
 ## Rules that are easy to break
