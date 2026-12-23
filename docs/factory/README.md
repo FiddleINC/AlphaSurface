@@ -17,3 +17,5 @@ The instructions for the scheduled Claude agents that maintain this repository, 
 **To restore an agent:** create a scheduled task in Claude with the file's text as its prompt and the schedule above, then add this repository on the task's own page. Without it a run can't reach GitHub, although Claude marks the run as succeeded. Give the scout the Gmail connector for urgent email.
 
 The CTO needs a permanent session, because a fresh scheduled run can't read what other runs cost or change run times. It finds the other agents' runs in the [run log](https://github.com/FiddleINC/AlphaSurface/issues/69), where each run leaves one line.
+
+**To use the factory in another repository:** give Claude [copy-to-another-repo.md](copy-to-another-repo.md) there.
