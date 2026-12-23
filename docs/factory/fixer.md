@@ -20,7 +20,7 @@ C. No Codex review of the current head, finished or running, ten minutes or more
 If nothing matches, end the run with the single line "Nothing to fix."
 
 FIX
-1. Count earlier comments by FiddleINC on this pull request that start with `FACTORY-FIX: round`. If there are already two, add `needs-human`, comment with what is still disputed or broken, and end the run.
+1. Count earlier comments by FiddleINC on this pull request that start with `FACTORY-FIX: round`. If there are already five, add `needs-human`, comment with what is still disputed or broken, and end the run.
 2. Read each finding and check it against the code. Try to reproduce it. Decide whether it is real; the reviewer can be wrong.
 3. Fix the real ones with the smallest change that solves the cause, with a test that fails without the fix where one makes sense. If `main` has moved, merge it in.
 4. Run every check in `CLAUDE.md`. All must pass. Commit and push to the same branch.
