@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from pathlib import Path
 
 BOT = "github-actions[bot]"
 MARKER = re.compile(r"<!-- security-scan:(\S+) (\w+) -->")
@@ -24,11 +25,17 @@ def ticket(key, ids, title, problem, done, labels=("security",)):
     return {"key": key, "digest": digest, "title": title, "body": body, "labels": list(labels)}
 
 
+def flagged_text(path, start, end):
+    """The flagged source itself, so a new value on the same line counts as a new finding."""
+    lines = Path(path).read_text(errors="replace").splitlines()[start - 1:end]
+    return "\n".join([path, *lines])
+
+
 def build_tickets(trivy, semgrep):
-    tickets, secrets, rules = [], 0, defaultdict(list)
+    tickets, secrets, rules = [], [], defaultdict(list)
     for result in trivy.get("Results") or []:
         target = result["Target"]
-        secrets += len(result.get("Secrets") or [])
+        secrets += [flagged_text(target, s["StartLine"], s["EndLine"]) for s in result.get("Secrets") or []]
         vulns = result.get("Vulnerabilities") or []
         if vulns:
             rows = sorted(
@@ -50,7 +57,7 @@ def build_tickets(trivy, semgrep):
             ))
     for r in semgrep["results"]:
         if "secrets" in r["check_id"].split("."):
-            secrets += 1
+            secrets.append(flagged_text(r["path"], r["start"]["line"], r["end"]["line"]))
         elif r["extra"]["metadata"].get("confidence") != "LOW":  # mostly false alarms
             rules[r["check_id"]].append((r["path"], r["start"]["line"], r["extra"]["message"].strip()))
 
@@ -70,9 +77,9 @@ def build_tickets(trivy, semgrep):
     if secrets:
         tickets.append(ticket(
             "secrets",
-            [str(secrets)],
+            secrets,
             "Security: possible secret committed to the repository",
-            f"the scan found {secrets} possible secret(s). This issue is public, so it doesn't say where. "
+            f"the scan found {len(secrets)} possible secret(s). This issue is public, so it doesn't say where. "
             "To see them, run `trivy fs --scanners secret .` and `semgrep scan --config p/default .` in a fresh clone.",
             ["The owner has replaced each real secret with its provider; deleting it from the code is not enough."],
             ("security", "needs-human"),

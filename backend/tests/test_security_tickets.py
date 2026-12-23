@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parents[2] / ".github" / "scripts"))
 
 from security_tickets import BOT, build_tickets, plan  # noqa: E402
@@ -12,12 +14,12 @@ TRIVY = {"Results": [
         {"PkgName": "anyio", "InstalledVersion": "4.12.1", "FixedVersion": "4.14.2", "Severity": "CRITICAL",
          "VulnerabilityID": "CVE-2"},
     ]},
-    {"Target": "backend/leaky.py", "Secrets": [{"RuleID": "aws-access-key-id", "StartLine": 7}]},
+    {"Target": "backend/leaky.py", "Secrets": [{"RuleID": "aws-access-key-id", "StartLine": 2, "EndLine": 2}]},
 ]}
 
 
 def finding(rule, path, line, confidence="HIGH"):
-    return {"check_id": rule, "path": path, "start": {"line": line}, "extra": {"message": "Avoid this.", "metadata": {"confidence": confidence}}}
+    return {"check_id": rule, "path": path, "start": {"line": line}, "end": {"line": line}, "extra": {"message": "Avoid this.", "metadata": {"confidence": confidence}}}
 
 
 SEMGREP = {"results": [
@@ -26,6 +28,14 @@ SEMGREP = {"results": [
     finding("javascript.audit.maybe", "frontend/c.js", 2, confidence="LOW"),
     finding("generic.secrets.security.detected-key", "backend/hidden.py", 1),
 ]}
+
+
+@pytest.fixture(autouse=True)
+def checkout(tmp_path, monkeypatch):
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend/leaky.py").write_text("import os\nKEY = 'example'\n")
+    (tmp_path / "backend/hidden.py").write_text("TOKEN = 'example'\n")
+    monkeypatch.chdir(tmp_path)
 
 
 def tickets():
@@ -50,6 +60,19 @@ def test_secret_ticket_needs_a_person_and_does_not_say_where():
     assert found["secrets"]["labels"] == ["security", "needs-human"]
     everything = "".join(t["title"] + t["body"] for t in found.values())
     assert "leaky.py" not in everything and "hidden.py" not in everything
+
+
+def test_a_dismissed_secret_ticket_comes_back_when_the_value_changes():
+    before = tickets()["secrets"]
+    dismissed = issue(before, "closed", "not_planned")
+    assert plan([tickets()["secrets"]], [dismissed]) == ([], [])
+    for path, text in [("backend/leaky.py", "import os\nKEY = 'a real one'\n"), ("backend/hidden.py", "TOKEN = 'a real one'\n")]:
+        original = Path(path).read_text()
+        Path(path).write_text(text)
+        after = tickets()["secrets"]
+        assert plan([after], [dismissed]) == ([after], [])
+        assert "a real one" not in after["body"]
+        Path(path).write_text(original)
 
 
 def test_the_scan_never_approves_its_own_tickets():
