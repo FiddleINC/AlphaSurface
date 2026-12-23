@@ -58,7 +58,7 @@ export function AlphaMainMenu() {
   const handleSave = () => {
     const blob = new Blob([JSON.stringify(getSnapshot(editor.store))], { type: "application/json" })
     const url = URL.createObjectURL(blob)
-    Object.assign(document.createElement("a"), { href: url, download: "alphasurface.tldr" }).click()
+    Object.assign(document.createElement("a"), { href: url, download: "alpona.tldr" }).click()
     URL.revokeObjectURL(url)
   }
 
@@ -127,7 +127,7 @@ export function AlphaMainMenu() {
         pdf.addImage(dataUrl, "PNG", x, y, drawW, drawH, undefined, "FAST")
         wrotePage = true
       }
-      if (wrotePage) pdf.save("alphasurface-export.pdf")
+      if (wrotePage) pdf.save("alpona-export.pdf")
     } catch (err) {
       console.error("[AlphaSurface] PDF export failed", err)
       window.alert(err instanceof Error ? err.message : "PDF export failed.")

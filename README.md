@@ -1,8 +1,8 @@
-# AlphaSurface Whiteboard
+# Alpona Whiteboard
 
 **A handwriting-first AI whiteboard.** Write and sketch with an Apple Pencil, S Pen or your finger. The AI reads your ink, answers next to it in its own handwriting, and you can talk to it while you draw.
 
-Forked from the open-source [AlphaSurface](https://github.com/adr1en360/AlphaSurface). This edition is rebuilt around pen input and runs on **Claude** (reasoning, handwriting, research) and the **OpenAI Realtime API** (live voice).
+Forked from the open-source [AlphaSurface](https://github.com/adr1en360/AlphaSurface). Alpona is rebuilt around pen input and runs on **Claude** (reasoning, handwriting, research) and the **OpenAI Realtime API** (live voice).
 
 ---
 
@@ -147,6 +147,8 @@ Use HTTPS in production and keep API keys on the backend only.
 ---
 
 ## Project structure
+
+The app was called AlphaSurface until December 2026. The repository, the `ALPHASURFACE_*` settings and some internal names still use the old name, and so do the keys that hold saved boards and preferences.
 
 ```
 backend/
