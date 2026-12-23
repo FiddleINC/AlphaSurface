@@ -5,14 +5,11 @@ on:
     types: [opened, edited, closed, reopened, labeled, unlabeled, milestoned, demilestoned]
   issue_comment: # Codex reports its result by editing its comment
     types: [created, edited]
-  # Runs main's copy of this workflow, and the pull request's code is never checked out.
-  pull_request_target:
-    types: [opened, edited, closed, reopened, synchronize, labeled, unlabeled, ready_for_review, converted_to_draft]
   workflow_run:
     workflows: [CI]
     types: [completed]
   schedule:
-    - cron: "41 * * * *" # catches what sends no event, such as a new "blocked by" link
+    - cron: "41 * * * *" # catches the rest, such as a "blocked by" link or a label on a pull request (GitHub blocks pull_request_target in public repositories)
   workflow_dispatch:
 
 permissions:
