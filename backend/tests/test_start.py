@@ -74,6 +74,17 @@ def test_a_port_in_use_is_reported(monkeypatch):
         assert f"Port {port} is already in use" in start.problem()
 
 
+def test_neither_server_is_started_through_a_wrapper(monkeypatch):
+    served = []
+    monkeypatch.setattr(start, "problem", lambda: None)
+    monkeypatch.setattr(start.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(start.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0))
+    monkeypatch.setattr(start.subprocess, "check_output", lambda *a, **k: "/venv/python\n")
+    monkeypatch.setattr(start, "serve", served.extend)
+    start.main()
+    assert [command[0] for command, _, _ in served] == ["/venv/python", "/bin/node"]
+
+
 @pytest.mark.parametrize("ending", ["ctrl+c", "one server stops"])
 def test_both_servers_stop_together(ending, monkeypatch, capfd):
     ports = []

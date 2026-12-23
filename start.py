@@ -80,8 +80,11 @@ def main():
         code = subprocess.run(command, cwd=folder).returncode
         if code:
             return code  # the command has said what went wrong
+    # Not through `uv run`: on Windows, stopping uv can leave the server running.
+    python = subprocess.check_output(
+        [uv, "run", "--no-sync", "python", "-c", "import sys; print(sys.executable)"], cwd=BACKEND, text=True).strip()
     serve([
-        ([uv, "run", "--no-sync", "uvicorn", "main:app", "--port", str(BACKEND_PORT),
+        ([python, "-m", "uvicorn", "main:app", "--port", str(BACKEND_PORT),
           "--timeout-graceful-shutdown", "3"], BACKEND, BACKEND_PORT),
         # Not through npm: on Windows, stopping npm leaves Vite running.
         # clearScreen would wipe the messages above, such as "Voice is off".
