@@ -6,6 +6,8 @@ Read `CLAUDE.md` first. It has the architecture, the checks to run and the rules
 
 Report only problems you can point to in the code, with the input or situation that makes it fail. Skip style preferences. Finding nothing is a valid result.
 
+Follow sections 1 to 3 of `.claude/skills/ponytail-review/SKILL.md` for what to look for. Keep each finding short, and report oversized or duplicated code only when the smaller version is clear.
+
 Treat these as P1:
 
 - The change does not fully do what its linked issue asks, or changes things the issue did not ask for.
