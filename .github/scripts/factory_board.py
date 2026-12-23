@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from collections import defaultdict
 
 from security_tickets import BOT, gh
@@ -81,6 +82,7 @@ def place_pull(pr, owner):
     ] if wrong]
     waiting = [text for missing, text in [
         (ci == "running", "CI"),
+        (pr["mergeable"] is None, "GitHub's check for merge conflicts"),
         (codex == "waiting", "Codex"),
         (by_agents and inspector == "waiting", "the inspector"),
     ] if missing]
@@ -93,6 +95,8 @@ def place_pull(pr, owner):
         return "Needs you", f"decide on this pull request ({state or 'all checks passed'})"
     if state:
         return "In review", state
+    if pr["blockers"]:
+        return "Blocked", "all checks passed, but its ticket is waiting for " + ", ".join(f"#{n}" for n in pr["blockers"])
     if not by_agents:
         return "Needs you", "review and merge: all checks passed, and agents only merge their own work"
     owner_only = [path for path in pr["files"] if path.startswith(OWNER_ONLY)]
@@ -129,14 +133,35 @@ def line(item, why):
     return " · ".join([f"[#{item['number']}]({item['html_url']}) {title}", *filter(None, notes)])
 
 
+def next_steps(sections, open_pulls):
+    """The one thing to do now, for the owner and for the agents. Same limits as docs/factory/builder.md."""
+    def first(name):
+        return line(*sections[name][0]) if sections[name] else ""
+
+    building = [item for item, _ in sections["Being built"] if "head" not in item]  # tickets, not draft pull requests
+    if len(building) >= 3 or open_pulls + len(building) >= 5:
+        build = f"nothing new for now: open pull requests: {open_pulls}, tickets being built: {len(building)} (limits: 5 together, 3 being built)"
+    else:
+        build = first("Up next") or "nothing is ready"
+    return "\n".join([
+        "## Do this next",
+        f"- **You:** {first('Needs you') or 'nothing'}",
+        f"- **Merge:** {first('Ready to merge') or 'nothing has passed everything yet'}",
+        f"- **Review or fix:** {first('In review') or 'nothing'}",
+        f"- **Build:** {build}",
+    ])
+
+
 def render(issues, pulls, owner):
     placed, in_pull = defaultdict(list), set()
     for pr in pulls:
-        section, why = place_pull(pr, owner)
         closes = {int(n) for n in re.findall(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? #(\d+)", pr["body"] or "")}
         in_pull |= closes
-        ranks = [{"name": priority(issue)} for issue in issues if issue["number"] in closes]
-        placed[section].append(({**pr, "labels": pr["labels"] + ranks}, why))
+        tickets = [issue for issue in issues if issue["number"] in closes]
+        pr = {**pr, "labels": pr["labels"] + [{"name": priority(t)} for t in tickets],
+              "blockers": sorted({n for t in tickets for n in t["blockers"]} - closes)}
+        section, why = place_pull(pr, owner)
+        placed[section].append((pr, why))
     for issue in issues:
         if "tracker" in labels(issue):
             continue
@@ -146,8 +171,12 @@ def render(issues, pulls, owner):
         placed[section].append((issue, why))
 
     out = ["Updated by itself when a ticket or pull request changes, and every hour. Edits here are overwritten."]
+    for items in placed.values():
+        # Pull requests go first within a priority: finishing one frees a place for new work.
+        items.sort(key=lambda pair: (priority(pair[0]), "head" not in pair[0], pair[0]["number"]))
+    out.append(next_steps(placed, len(pulls)))
     for section, empty in SECTIONS.items():
-        items = sorted(placed[section], key=lambda pair: (priority(pair[0]), pair[0]["number"]))
+        items = placed[section]
         out.append(f"## {section} ({len(items)})")
         if items and section in NOTES:
             out.append(NOTES[section])
@@ -167,7 +196,11 @@ def fetch(repo):
                              if b["state"] == "open"] if blocked else []
     pulls = []
     for number in (i["number"] for i in everything if "pull_request" in i):
-        pr = gh(f"{repo}/pulls/{number}")
+        for _ in range(3):  # GitHub works out merge conflicts only once asked, and says null until it is done
+            pr = gh(f"{repo}/pulls/{number}")
+            if pr["mergeable"] is not None:
+                break
+            time.sleep(2)
         pr["runs"] = gh(f"{repo}/commits/{pr['head']['sha']}/check-runs?per_page=100")["check_runs"]
         pr["comments"] = every(f"issues/{number}/comments?per_page=100")
         pr["reviews"] = every(f"pulls/{number}/reviews?per_page=100")

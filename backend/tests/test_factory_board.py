@@ -33,7 +33,7 @@ def pull(**changes):
     """An agent's pull request that has passed everything."""
     return {"number": 90, "title": "Fix it", "body": "Closes #9", "html_url": "https://x/90", "draft": False,
             "labels": named("agent-built"), "mergeable": True, "head": {"sha": "new", "repo": REPO}, "base": {"repo": REPO},
-            "runs": runs(), "comments": [codex()], "reviews": [review()], "files": ["frontend/a.js"], **changes}
+            "runs": runs(), "comments": [codex()], "reviews": [review()], "files": ["frontend/a.js"], "blockers": [], **changes}
 
 
 def issue(number=9, *names, **changes):
@@ -57,6 +57,7 @@ def issue(number=9, *names, **changes):
     ({"comments": [codex(findings=True)]}, "In review", "to fix: Codex's findings"),
     ({"reviews": [review(), review("CHANGES NEEDED")]}, "In review", "to fix: the inspector's findings"),
     ({"mergeable": False}, "In review", "to fix: merge conflicts"),
+    ({"mergeable": None}, "In review", "check for merge conflicts"),
     # The repository is public: a stranger can't pass a review.
     ({"comments": [codex(login="stranger")]}, "In review", "waiting for Codex"),
     ({"reviews": [review(login="stranger")]}, "In review", "waiting for the inspector"),
@@ -109,3 +110,28 @@ def test_the_board_orders_work_and_lists_each_thing_once():
 def test_a_title_cannot_add_links_or_ping_people():
     body = render([issue(9, title="[free](https://evil) @everyone <!-- x")], [], OWNER)
     assert "\\[free\\](https://evil) @\u200beveryone \\<!-- x" in body
+
+
+def test_do_this_next_names_one_ticket_unless_a_limit_is_reached():
+    ready = [issue(5, "agent-ready", "P2"), issue(6, "agent-ready", "P1")]
+
+    def build_line(issues, pulls):
+        return render(issues, pulls, OWNER).split("- **Build:** ")[1].split("\n")[0]
+
+    assert "Ticket 6" in build_line(ready, [pull()] * 4)
+    assert "nothing new for now: open pull requests: 5" in build_line(ready, [pull()] * 5)
+    assert "nothing new for now" in build_line([*ready, issue(7, "agent-building")], [pull()] * 4)
+    assert "nothing new for now" in build_line([*ready, *(issue(n, "agent-building") for n in (1, 2, 3))], [])
+    assert build_line([], []) == "nothing is ready"
+
+
+def test_a_finished_pull_request_waits_for_its_tickets_blocker():
+    body = render([issue(9, "agent-in-review", blockers=[7])], [pull()], OWNER)
+    assert "Fix it · all checks passed, but its ticket is waiting for #7" in section_of(body, "Blocked")
+    assert "Fix it" not in section_of(body, "Ready to merge")
+
+
+def test_the_owner_sees_pull_requests_before_other_decisions():
+    body = render([issue(5, "needs-human", "P2"), issue(9, "agent-in-review", "P2")],
+                  [pull(files=["CLAUDE.md"])], OWNER)
+    assert "Fix it" in body.split("- **You:** ")[1].split("\n")[0]
