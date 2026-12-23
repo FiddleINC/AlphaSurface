@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from tools import state
+from tools import smart_write, state
 
 
 def _drain(q):
@@ -23,8 +23,10 @@ def board(monkeypatch):
     monkeypatch.setitem(state.canvas_state, "viewport", {"x": 0, "y": 0, "w": 1600, "h": 1000, "zoom": 1})
     monkeypatch.setitem(state.canvas_state, "selected_shape_ids", [])
     _drain(state.canvas_action_queue)
+    state._clear_local_registry()
     yield
     _drain(state.canvas_action_queue)
+    state._clear_local_registry()
 
 
 # ── Shape ids: the model sees ids without "shape:"; the browser needs them ───
@@ -93,14 +95,86 @@ def test_place_near_keeps_requested_geo(board):
     assert action["payload"]["y"] >= 100  # below the anchor
 
 
+def _placed_rects():
+    """Boxes of the shapes queued so far, sized as the placement search sees them."""
+    payloads = [a["payload"] for a in _drain(state.canvas_action_queue)]
+    by_id = {s["id"]: s for s in state._all_shapes()}
+    return [by_id.get(p["id"], p) for p in payloads]
+
+
+def _assert_no_overlaps(rects):
+    from tools.placement import overlaps
+    for i, r in enumerate(rects):
+        assert not overlaps(r["x"], r["y"], r["w"], r["h"], rects[i + 1:], 0), rects
+
+
+def _add_geo(x, y, w=200, h=120):
+    from tools.basic_write import add_geo_to_canvas
+    return add_geo_to_canvas("t", "rectangle", x, y, w, h, "blue", "semi")
+
+
+def test_two_add_geo_calls_before_a_snapshot_do_not_overlap(board):
+    _add_geo(1000, 1000)
+    _add_geo(1000, 1000)
+    first, second = _placed_rects()
+    assert (first["x"], first["y"]) == (1000, 1000)
+    _assert_no_overlaps([first, second])
+
+
+@pytest.mark.parametrize("shape_type", ["note", "text", "rectangle"])
+def test_add_geo_then_place_in_empty_space_do_not_overlap(board, shape_type):
+    _add_geo(1000, 1000, 400, 300)
+    smart_write.place_in_empty_space("x", shape_type, "blue", 1000, 1000)
+    rects = _placed_rects()
+    assert len(rects) == 2
+    _assert_no_overlaps(rects)
+
+
+def test_place_in_empty_space_then_add_geo_do_not_overlap(board):
+    smart_write.place_in_empty_space("x", "note", "yellow", 1000, 1000)
+    _add_geo(1000, 1000)
+    rects = _placed_rects()
+    assert len(rects) == 2
+    _assert_no_overlaps(rects)
+
+
+def test_place_near_finds_a_shape_add_geo_just_placed(board):
+    shape_id = _add_geo(1000, 1000).split("id=")[1]
+    smart_write.place_near(shape_id, "x", "note", "right", "yellow")
+    geo, note = _placed_rects()
+    assert note["x"] >= geo["x"] + geo["w"]
+    _assert_no_overlaps([geo, note])
+
+
+def test_text_is_searched_for_with_the_width_it_is_recorded_with(board):
+    # 250px of room to the left of the shape: enough for a 220px box, not for 260px text.
+    _add_geo(1250, 1000)
+    smart_write.place_in_empty_space("x", "text", "black", 1000, 1000)
+    _assert_no_overlaps(_placed_rects())
+
+
+@pytest.mark.parametrize("place", [
+    lambda text: smart_write.place_near("a", text, "text", "above", "black"),
+    lambda text: smart_write.place_in_empty_space(text, "text", "black", 600, 400),
+], ids=["place_near", "place_in_empty_space"])
+def test_four_line_text_stays_clear_of_the_shape_below_it(board, monkeypatch, place):
+    from tools.placement import overlaps
+    shape = {"id": "shape:a", "type": "geo", "x": 600, "y": 500, "w": 200, "h": 120}
+    monkeypatch.setitem(state.canvas_state, "shapes", [shape])
+    place("1\n2\n3\n4")
+    (action,) = _drain(state.canvas_action_queue)
+    text = action["payload"]
+    # Four lines of size "m" text are about 130px tall in the browser.
+    assert not overlaps(text["x"], text["y"], 260, 130, [shape], 0), text
+
+
 def test_board_clear_resets_local_placements(board):
-    from tools import smart_write
     from tools.snapshot import apply_snapshot
     smart_write.place_in_empty_space("x", "note", "yellow", 10, 10)
-    assert smart_write._local_placed
+    assert state._local_placed
     state.canvas_state["shape_count"] = 3
     apply_snapshot({"blurryShapes": [], "shape_count": 0})
-    assert smart_write._local_placed == []
+    assert state._local_placed == []
 
 
 # ── Sub-agent layout ─────────────────────────────────────────────────────────
