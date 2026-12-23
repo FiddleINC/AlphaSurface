@@ -17,6 +17,29 @@ def full_id(shape_id) -> str:
     return sid if sid.startswith("shape:") else f"shape:{sid}"
 
 
+# ── Local placement registry ──────────────────────────────────────────────────
+# Tracks shapes placed in the current session so overlap detection works
+# even before the next canvas_snapshot arrives (snapshots come every 3 s).
+# Tools that place boxes, notes or text record them here. Cleared when the
+# board is cleared (see update_canvas_state).
+_local_placed: list[dict] = []
+
+
+def _clear_local_registry():
+    _local_placed.clear()
+
+
+def _register_local(x: int, y: int, w: int, h: int, shape_id: str):
+    _local_placed.append({"id": shape_id, "x": x, "y": y, "w": w, "h": h})
+
+
+def _all_shapes() -> list[dict]:
+    """Combined view: canvas_state shapes + locally placed shapes not yet in state."""
+    known_ids = {s.get("id") for s in canvas_state["shapes"] if isinstance(s, dict)}
+    local_unseen = [s for s in _local_placed if s["id"] not in known_ids]
+    return list(canvas_state["shapes"]) + local_unseen
+
+
 def update_canvas_state(
     shapes: list,
     shape_count: int,
@@ -34,5 +57,4 @@ def update_canvas_state(
 
     # Board cleared: forget shapes placed locally but never confirmed by a snapshot.
     if shape_count == 0 and not was_empty:
-        from .smart_write import _clear_local_registry
         _clear_local_registry()

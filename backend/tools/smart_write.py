@@ -1,7 +1,10 @@
 from .basic_write import new_shape_id, normalize_geo
 from .colors import normalize_color
 from .placement import find_free_spot, overlaps
-from .state import canvas_action_queue, canvas_state, full_id
+from .state import (
+    _all_shapes, _register_local,
+    canvas_action_queue, canvas_state, full_id,
+)
 
 # ── Shape type normalization ───────────────────────────────────────────────────
 # Maps anything the model might say to one of our three output types: note/geo/text
@@ -12,27 +15,6 @@ _SHAPE_TYPE_MAP = {
     "text": "text",
     "label": "text",
 }
-
-# ── Local placement registry ──────────────────────────────────────────────────
-# Tracks shapes placed in the current session so overlap detection works
-# even before the next canvas_snapshot arrives (snapshots come every 3 s).
-# Cleared when the board is cleared (see state.update_canvas_state).
-_local_placed: list[dict] = []
-
-
-def _clear_local_registry():
-    _local_placed.clear()
-
-
-def _register_local(x: int, y: int, w: int, h: int, shape_id: str):
-    _local_placed.append({"id": shape_id, "x": x, "y": y, "w": w, "h": h})
-
-
-def _all_shapes() -> list[dict]:
-    """Combined view: canvas_state shapes + locally placed shapes not yet in state."""
-    known_ids = {s.get("id") for s in canvas_state["shapes"] if isinstance(s, dict)}
-    local_unseen = [s for s in _local_placed if s["id"] not in known_ids]
-    return list(canvas_state["shapes"]) + local_unseen
 
 
 def _normalize_shape_type(shape_type: str) -> str:
@@ -76,7 +58,6 @@ def _emit_shape(shape_type: str, text: str, x: int, y: int,
     else:  # text
         payload = {"text": text, "x": x, "y": y, "color": normalize_color(color, "black"), "size": "m"}
         action = "add_text"
-        w, h = 260, 60
 
     canvas_action_queue.put_nowait({"type": action, "payload": {"id": shape_id, **payload}})
     _register_local(x, y, w, h, shape_id)
@@ -84,7 +65,8 @@ def _emit_shape(shape_type: str, text: str, x: int, y: int,
 
 
 def _size_for(shape_type: str) -> tuple[int, int]:
-    return (280, 180) if shape_type == "note" else (220, 120)
+    # Text grows with its line count; 120 leaves room for about four lines.
+    return {"note": (280, 180), "text": (260, 120)}.get(shape_type, (220, 120))
 
 
 def place_in_empty_space(
