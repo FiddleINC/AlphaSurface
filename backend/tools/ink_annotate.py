@@ -15,8 +15,8 @@ import uuid
 
 from ink.geometry import VALID_MARKS, connector_points, mark_points, resolve_targets
 from .colors import normalize_color
-from .smart_write import _find_free_position, _register_local
-from .state import canvas_action_queue, canvas_state
+from .smart_write import _find_free_position
+from .state import _register_local, canvas_action_queue, canvas_state
 
 AI_INK_COLOR = "violet"
 MAX_INK_TEXT = 160

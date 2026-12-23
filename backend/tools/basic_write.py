@@ -2,7 +2,7 @@ import uuid
 
 from .colors import normalize_color
 from .placement import find_free_spot
-from .state import canvas_action_queue, canvas_state, full_id
+from .state import _all_shapes, _register_local, canvas_action_queue, full_id
 
 _VALID_GEO = {
     "cloud", "rectangle", "ellipse", "triangle", "diamond", "pentagon",
@@ -85,7 +85,7 @@ def add_geo_to_canvas(text: str, geo: str, x: int, y: int,
     """
     final_w = int(w or 200)
     final_h = int(h or 120)
-    x, y = find_free_spot(int(x), int(y), final_w, final_h, canvas_state["shapes"], step=(260, 160), pad=28)
+    x, y = find_free_spot(int(x), int(y), final_w, final_h, _all_shapes(), step=(260, 160), pad=28)
     shape_id = new_shape_id("geo")
     geo = normalize_geo(geo)
     canvas_action_queue.put_nowait({
@@ -98,6 +98,7 @@ def add_geo_to_canvas(text: str, geo: str, x: int, y: int,
             "meta": _semantic_meta(semantic_role, source, confidence, linked_to),
         }
     })
+    _register_local(x, y, final_w, final_h, shape_id)
     return f"{geo} placed id={shape_id}"
 
 
