@@ -2,6 +2,12 @@
 
 Handwriting-first AI whiteboard. React + tldraw frontend, FastAPI backend. Claude does the reasoning, canvas actions and handwriting recognition; the OpenAI Realtime API does voice only. `README.md` has the feature list, project structure and configuration.
 
+## No ticket, no work
+
+- Before changing anything, find or file the GitHub issue, give it a "Done when" list and mark it in progress. Work found along the way gets its own ticket.
+- When the work is done and the checks pass, open the pull request without asking. The limits in `docs/factory/` still apply.
+- If a pull request or ticket waits for the owner, label it `needs-human` and say what they need to decide. Without the label, the owner takes it that nothing is needed from them.
+
 ## Check your work
 
 Run all of these before you push. CI runs the same ones on every pull request.
