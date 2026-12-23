@@ -68,8 +68,14 @@ export function AlphaMainMenu() {
       try {
         const snapshot = JSON.parse(await input.files[0].text())
         // loadSnapshot ignores JSON it doesn't know, and loads a canvas without pages as a blank board.
-        const records = Object.values((snapshot.document ?? snapshot).store ?? {})
+        const doc = snapshot.document ?? snapshot
+        const records = Object.values(doc.store ?? {})
         if (!records.some(r => r?.typeName === "page")) throw new Error("No canvas pages in the file")
+        // loadSnapshot clears the board first and leaves that step in undo history when a record is bad, so check them all before it.
+        const { schema } = editor.store
+        const migrated = schema.migrateStoreSnapshot(doc)
+        if (migrated.type === "error") throw new Error(migrated.reason)
+        for (const record of Object.values(migrated.value)) schema.validateRecord(editor.store, record, "initialize", null)
         loadSnapshot(editor.store, snapshot)
       } catch (err) {
         console.error("[AlphaSurface] Load failed", err)

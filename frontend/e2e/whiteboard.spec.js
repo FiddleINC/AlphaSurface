@@ -296,6 +296,11 @@ test.describe('Save and load canvas', () => {
       Object.values(canvas.document.store).find(r => r.typeName === 'shape').x = 'oops'
       return JSON.stringify(canvas)
     },
+    'with an unknown shape type': saved => {
+      const canvas = JSON.parse(saved)
+      Object.values(canvas.document.store).find(r => r.typeName === 'shape').type = 'oops'
+      return JSON.stringify(canvas)
+    },
   }
   for (const [name, damage] of Object.entries(BAD_FILES)) {
     test(`a file ${name} shows a message and keeps the board`, async ({ board, page }) => {
@@ -313,6 +318,11 @@ test.describe('Save and load canvas', () => {
       await load(page, damage(saved))
       await expect.poll(() => messages).toEqual([expect.stringContaining('Could not load this file')])
       expect(await board.shapes()).toEqual(before)
+      // A rejected file must leave no step behind for undo or redo to act on.
+      await board.undo()
+      await expect.poll(() => board.types()).toEqual(['draw'])
+      await page.keyboard.press('Control+Shift+z')
+      await expect.poll(() => board.shapes()).toEqual(before)
       await board.stroke([[300, 550], [500, 560]])
       await expect.poll(() => board.types()).toEqual(['draw', 'draw', 'draw'])
     })
