@@ -33,7 +33,7 @@ def pull(**changes):
     """An agent's pull request that has passed everything."""
     return {"number": 90, "title": "Fix it", "body": "Closes #9", "html_url": "https://x/90", "draft": False,
             "labels": named("agent-built"), "mergeable": True, "head": {"sha": "new", "repo": REPO}, "base": {"repo": REPO},
-            "runs": runs(), "comments": [codex()], "reviews": [review()], "files": ["frontend/a.js"], "blockers": [], **changes}
+            "runs": runs(), "comments": [codex()], "reviews": [review()], "blockers": [], **changes}
 
 
 def issue(number=9, *names, **changes):
@@ -68,9 +68,14 @@ def issue(number=9, *names, **changes):
     # What only the owner may do.
     ({"reviews": [review("NEEDS HUMAN")]}, "Waiting for the owner", "decide"),
     ({"labels": named("agent-built", "needs-human"), "runs": runs("failure")}, "Waiting for the owner", "decide"),
-    ({"files": ["README.md", ".github/workflows/ci.yml"]}, "Waiting for the owner", "`.github/workflows/ci.yml`"),
-    ({"labels": [], "reviews": []}, "Waiting for the owner", "agents only merge their own work"),
-    ({"head": {"sha": "new", "repo": None}}, "Waiting for the owner", "agents only merge their own work"),
+    ({"head": {"sha": "new", "repo": None}}, "Waiting for the owner", "outside this repository"),
+    # Every pull request from this repository is inspected before the owner is asked, whatever its labels.
+    ({"labels": [], "reviews": []}, "Inspect next", ""),
+    ({"labels": []}, "Merge next", ""),
+    ({"labels": named("agent-built", "needs-human"), "reviews": []}, "Inspect next", ""),
+    ({"labels": named("agent-built", "needs-human"), "reviews": [review("NEEDS HUMAN", sha="old")]}, "Inspect next", ""),
+    ({"labels": named("agent-built", "needs-human"), "reviews": [], "runs": runs(None)}, "Waiting for checks", "CI"),
+    ({"labels": named("agent-built", "needs-human")}, "Waiting for the owner", "decide"),
 ])
 def test_place_pull(changes, section, reason):
     placed, why = place_pull(pull(**changes), OWNER)
