@@ -64,10 +64,17 @@ export function AlphaMainMenu() {
 
   const handleLoad = () => {
     const input = Object.assign(document.createElement("input"), { type: "file", accept: ".tldr" })
-    input.onchange = e => {
-      const reader = new FileReader()
-      reader.onload = ev => loadSnapshot(editor.store, JSON.parse(ev.target.result))
-      reader.readAsText(e.target.files[0])
+    input.onchange = async () => {
+      try {
+        const snapshot = JSON.parse(await input.files[0].text())
+        // loadSnapshot ignores JSON it doesn't know, and loads a canvas without pages as a blank board.
+        const records = Object.values((snapshot.document ?? snapshot).store ?? {})
+        if (!records.some(r => r?.typeName === "page")) throw new Error("No canvas pages in the file")
+        loadSnapshot(editor.store, snapshot)
+      } catch (err) {
+        console.error("[AlphaSurface] Load failed", err)
+        window.alert("Could not load this file. It is damaged or not a saved canvas. Your board has not changed.")
+      }
     }
     input.click()
   }

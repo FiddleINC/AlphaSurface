@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect } from './fakeBackend'
 
 const LINE = [[300, 300], [420, 330], [520, 300]]
@@ -250,6 +251,72 @@ test.describe('Explain my board', () => {
     await page.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByText('Worked.')).toBeVisible()
   })
+})
+
+test.describe('Save and load canvas', () => {
+  const fromMenu = async (page, item) => {
+    await page.getByTestId('main-menu.button').click()
+    await page.getByRole('menuitem', { name: item }).click()
+  }
+  const load = async (page, text) => {
+    const chooser = page.waitForEvent('filechooser')
+    await fromMenu(page, 'Load canvas')
+    await (await chooser).setFiles({ name: 'board.tldr', mimeType: 'application/json', buffer: Buffer.from(text) })
+  }
+  const save = async page => {
+    const download = page.waitForEvent('download')
+    await fromMenu(page, 'Save canvas')
+    return readFile(await (await download).path(), 'utf8')
+  }
+
+  test('a saved canvas loads again', async ({ board, page }) => {
+    await board.open()
+    await board.stroke(LINE)
+    await expect.poll(() => board.types()).toEqual(['draw'])
+    const [saved] = await board.shapes()
+    const file = await save(page)
+    await board.undo()
+    await expect.poll(() => board.types()).toEqual([])
+    await load(page, file)
+    await expect.poll(async () => (await board.shapes()).map(s => s.id)).toEqual([saved.id])
+  })
+
+  // Each makes a file from a real saved canvas.
+  const BAD_FILES = {
+    'that is not JSON': saved => saved.slice(0, -20),
+    'of unrelated JSON': () => '{"name":"frontend"}',
+    'of JSON null': () => 'null',
+    'with no pages': saved => {
+      const canvas = JSON.parse(saved)
+      canvas.document.store = {}
+      return JSON.stringify(canvas)
+    },
+    'with a damaged shape': saved => {
+      const canvas = JSON.parse(saved)
+      Object.values(canvas.document.store).find(r => r.typeName === 'shape').x = 'oops'
+      return JSON.stringify(canvas)
+    },
+  }
+  for (const [name, damage] of Object.entries(BAD_FILES)) {
+    test(`a file ${name} shows a message and keeps the board`, async ({ board, page }) => {
+      const messages = []
+      page.on('dialog', dialog => { messages.push(dialog.message()); return dialog.accept() })
+      await board.open()
+      await board.stroke(LINE)
+      await expect.poll(() => board.types()).toEqual(['draw'])
+      const saved = await save(page)
+      // Differs from the saved file, so a partly loaded file would show.
+      await board.stroke([[300, 450], [500, 460]])
+      await expect.poll(() => board.types()).toEqual(['draw', 'draw'])
+      const before = await board.shapes()
+
+      await load(page, damage(saved))
+      await expect.poll(() => messages).toEqual([expect.stringContaining('Could not load this file')])
+      expect(await board.shapes()).toEqual(before)
+      await board.stroke([[300, 550], [500, 560]])
+      await expect.poll(() => board.types()).toEqual(['draw', 'draw', 'draw'])
+    })
+  }
 })
 
 test.describe('connection', () => {
