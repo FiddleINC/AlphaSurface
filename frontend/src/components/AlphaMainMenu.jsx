@@ -81,7 +81,22 @@ export function AlphaMainMenu() {
           // Only strokes: tldraw outlines arrows and text from the live board, where the file's shapes are not yet.
           if (record.props?.segments) editor.getShapeUtil(record).getGeometry(record)
         }
-        loadSnapshot(editor.store, snapshot)
+        // A shape inside itself is refused by the load, but still reaches the browser's saved copy, which then hangs on open.
+        for (const record of Object.values(migrated.value)) {
+          const seen = new Set()
+          for (let r = record; r?.typeName === "shape"; r = migrated.value[r.parentId]) {
+            if (seen.has(r.id)) throw new Error("A shape is inside itself")
+            seen.add(r.id)
+          }
+        }
+        // Some bad content (such as damaged text) only fails once it is on the board, so be ready to put the old board back.
+        const mark = editor.markHistoryStoppingPoint("load")
+        try {
+          loadSnapshot(editor.store, snapshot)
+        } catch (err) {
+          editor.bailToMark(mark)
+          throw err
+        }
       } catch (err) {
         console.error("[AlphaSurface] Load failed", err)
         window.alert("Could not load this file. It is damaged or not a saved canvas. Your board has not changed.")

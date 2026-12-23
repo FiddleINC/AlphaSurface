@@ -285,10 +285,17 @@ test.describe('Save and load canvas', () => {
     await expect.poll(() => board.types()).toEqual(['draw'])
     const [saved] = await board.shapes()
     const file = await save(page)
-    await board.undo()
-    await expect.poll(() => board.types()).toEqual([])
+    await board.stroke([[300, 450], [500, 460]])
+    await expect.poll(() => board.types()).toEqual(['draw', 'draw'])
+    const before = (await board.shapes()).map(s => s.id)
+    const ids = async () => (await board.shapes()).map(s => s.id)
     await load(page, file)
-    await expect.poll(async () => (await board.shapes()).map(s => s.id)).toEqual([saved.id])
+    await expect.poll(ids).toEqual([saved.id])
+    // A load is its own undo step.
+    await board.undo()
+    await expect.poll(ids).toEqual(before)
+    await page.keyboard.press('Control+Shift+z')
+    await expect.poll(ids).toEqual([saved.id])
   })
 
   test('a canvas with every kind of shape loads onto an empty board', async ({ board, page }) => {
@@ -347,6 +354,20 @@ test.describe('Save and load canvas', () => {
       Object.values(canvas.document.store).find(r => r.typeName === 'shape').props.segments = []
       return JSON.stringify(canvas)
     },
+    'with a corrupted text box': saved => {
+      const canvas = JSON.parse(saved)
+      const shape = Object.values(canvas.document.store).find(r => r.typeName === 'shape')
+      shape.type = 'text'
+      const richText = { type: 'doc', content: [{ type: 'paragrapj' }] }
+      shape.props = { richText, color: 'black', size: 'm', font: 'draw', textAlign: 'start', w: 100, scale: 1, autoSize: true }
+      return JSON.stringify(canvas)
+    },
+    'with a shape inside itself': saved => {
+      const canvas = JSON.parse(saved)
+      const shape = Object.values(canvas.document.store).find(r => r.typeName === 'shape')
+      shape.parentId = shape.id
+      return JSON.stringify(canvas)
+    },
   }
   for (const [name, damage] of Object.entries(BAD_FILES)) {
     test(`a file ${name} shows a message and keeps the board`, async ({ board, page }) => {
@@ -371,6 +392,12 @@ test.describe('Save and load canvas', () => {
       await expect.poll(() => board.shapes()).toEqual(before)
       await board.stroke([[300, 550], [500, 560]])
       await expect.poll(() => board.types()).toEqual(['draw', 'draw', 'draw'])
+      // The browser's saved copy must be unharmed too. Give it time to be written, then open the app again.
+      const ids = async () => (await board.shapes()).map(s => s.id).sort()
+      const after = await ids()
+      await page.waitForTimeout(1000)
+      await board.open()
+      await expect.poll(ids).toEqual(after)
     })
   }
 })
