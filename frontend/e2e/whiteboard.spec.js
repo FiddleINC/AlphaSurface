@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect } from './fakeBackend'
 
 const LINE = [[300, 300], [420, 330], [520, 300]]
@@ -311,6 +312,145 @@ test.describe('Explain my board', () => {
     await page.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByText('Worked.')).toBeVisible()
   })
+})
+
+test.describe('Save and load canvas', () => {
+  const fromMenu = async (page, item) => {
+    await page.getByTestId('main-menu.button').click()
+    await page.getByRole('menuitem', { name: item }).click()
+  }
+  const load = async (page, text) => {
+    const chooser = page.waitForEvent('filechooser')
+    await fromMenu(page, 'Load canvas')
+    await (await chooser).setFiles({ name: 'board.tldr', mimeType: 'application/json', buffer: Buffer.from(text) })
+  }
+  const save = async page => {
+    const download = page.waitForEvent('download')
+    await fromMenu(page, 'Save canvas')
+    return readFile(await (await download).path(), 'utf8')
+  }
+
+  test('a saved canvas loads again', async ({ board, page }) => {
+    await board.open()
+    await board.stroke(LINE)
+    await expect.poll(() => board.types()).toEqual(['draw'])
+    const [saved] = await board.shapes()
+    const file = await save(page)
+    await board.stroke([[300, 450], [500, 460]])
+    await expect.poll(() => board.types()).toEqual(['draw', 'draw'])
+    const before = (await board.shapes()).map(s => s.id)
+    const ids = async () => (await board.shapes()).map(s => s.id)
+    await load(page, file)
+    await expect.poll(ids).toEqual([saved.id])
+    // A load is its own undo step.
+    await board.undo()
+    await expect.poll(ids).toEqual(before)
+    await page.keyboard.press('Control+Shift+z')
+    await expect.poll(ids).toEqual([saved.id])
+  })
+
+  test('a canvas with every kind of shape loads onto an empty board', async ({ board, page }) => {
+    await board.open()
+    await board.stroke(LINE)
+    await expect.poll(() => board.types()).toEqual(['draw'])
+    // Arrows and text look themselves up on the board, where the file's shapes are not yet.
+    const count = await page.evaluate(() => {
+      const editor = window.__alphaEditor
+      const richText = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }] }
+      const segments = editor.getCurrentPageShapes()[0].props.segments
+      const props = { draw: { segments }, highlight: { segments }, arrow: { richText, end: { x: 90, y: 40 } }, geo: { richText }, note: { richText }, text: { richText } }
+      const types = Object.keys(editor.shapeUtils).filter(t => t !== 'group' && t !== 'draw')
+      editor.createShapes(types.map((type, i) => ({ type, x: 100 * i, y: 100, props: props[type] ?? {} })))
+      editor.groupShapes(editor.getCurrentPageShapes().filter(s => ['geo', 'note'].includes(s.type)))
+      return editor.getCurrentPageShapes().length
+    })
+    const file = await save(page)
+    await page.evaluate(() => window.__alphaEditor.deleteShapes([...window.__alphaEditor.getCurrentPageShapeIds()]))
+    await expect.poll(() => board.types()).toEqual([])
+    const messages = []
+    page.on('dialog', dialog => { messages.push(dialog.message()); return dialog.accept() })
+    await load(page, file)
+    await expect.poll(async () => messages.length || (await board.types()).length).toBe(count)
+    expect(messages).toEqual([])
+  })
+
+  // Each makes a file from a real saved canvas.
+  const BAD_FILES = {
+    'that is not JSON': saved => saved.slice(0, -20),
+    'of unrelated JSON': () => '{"name":"frontend"}',
+    'of JSON null': () => 'null',
+    'with no pages': saved => {
+      const canvas = JSON.parse(saved)
+      canvas.document.store = {}
+      return JSON.stringify(canvas)
+    },
+    'with a damaged shape': saved => {
+      const canvas = JSON.parse(saved)
+      Object.values(canvas.document.store).find(r => r.typeName === 'shape').x = 'oops'
+      return JSON.stringify(canvas)
+    },
+    'with an unknown shape type': saved => {
+      const canvas = JSON.parse(saved)
+      Object.values(canvas.document.store).find(r => r.typeName === 'shape').type = 'oops'
+      return JSON.stringify(canvas)
+    },
+    'with a corrupted stroke': saved => {
+      const canvas = JSON.parse(saved)
+      const [segment] = Object.values(canvas.document.store).find(r => r.typeName === 'shape').props.segments
+      segment.path = '!' + segment.path.slice(1)
+      return JSON.stringify(canvas)
+    },
+    'with an empty stroke': saved => {
+      const canvas = JSON.parse(saved)
+      Object.values(canvas.document.store).find(r => r.typeName === 'shape').props.segments = []
+      return JSON.stringify(canvas)
+    },
+    'with a corrupted text box': saved => {
+      const canvas = JSON.parse(saved)
+      const shape = Object.values(canvas.document.store).find(r => r.typeName === 'shape')
+      shape.type = 'text'
+      const richText = { type: 'doc', content: [{ type: 'paragrapj' }] }
+      shape.props = { richText, color: 'black', size: 'm', font: 'draw', textAlign: 'start', w: 100, scale: 1, autoSize: true }
+      return JSON.stringify(canvas)
+    },
+    'with a shape inside itself': saved => {
+      const canvas = JSON.parse(saved)
+      const shape = Object.values(canvas.document.store).find(r => r.typeName === 'shape')
+      shape.parentId = shape.id
+      return JSON.stringify(canvas)
+    },
+  }
+  for (const [name, damage] of Object.entries(BAD_FILES)) {
+    test(`a file ${name} shows a message and keeps the board`, async ({ board, page }) => {
+      const messages = []
+      page.on('dialog', dialog => { messages.push(dialog.message()); return dialog.accept() })
+      await board.open()
+      await board.stroke(LINE)
+      await expect.poll(() => board.types()).toEqual(['draw'])
+      const saved = await save(page)
+      // Differs from the saved file, so a partly loaded file would show.
+      await board.stroke([[300, 450], [500, 460]])
+      await expect.poll(() => board.types()).toEqual(['draw', 'draw'])
+      const before = await board.shapes()
+
+      await load(page, damage(saved))
+      await expect.poll(() => messages).toEqual([expect.stringContaining('Could not load this file')])
+      expect(await board.shapes()).toEqual(before)
+      // A rejected file must leave no step behind for undo or redo to act on.
+      await board.undo()
+      await expect.poll(() => board.types()).toEqual(['draw'])
+      await page.keyboard.press('Control+Shift+z')
+      await expect.poll(() => board.shapes()).toEqual(before)
+      await board.stroke([[300, 550], [500, 560]])
+      await expect.poll(() => board.types()).toEqual(['draw', 'draw', 'draw'])
+      // The browser's saved copy must be unharmed too. Give it time to be written, then open the app again.
+      const ids = async () => (await board.shapes()).map(s => s.id).sort()
+      const after = await ids()
+      await page.waitForTimeout(1000)
+      await board.open()
+      await expect.poll(ids).toEqual(after)
+    })
+  }
 })
 
 test.describe('connection', () => {
