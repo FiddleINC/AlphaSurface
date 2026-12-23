@@ -65,7 +65,8 @@ def _emit_shape(shape_type: str, text: str, x: int, y: int,
 
 
 def _size_for(shape_type: str) -> tuple[int, int]:
-    return {"note": (280, 180), "text": (260, 60)}.get(shape_type, (220, 120))
+    # Text grows with its line count; 120 leaves room for about four lines.
+    return {"note": (280, 180), "text": (260, 120)}.get(shape_type, (220, 120))
 
 
 def place_in_empty_space(

@@ -153,6 +153,21 @@ def test_text_is_searched_for_with_the_width_it_is_recorded_with(board):
     _assert_no_overlaps(_placed_rects())
 
 
+@pytest.mark.parametrize("place", [
+    lambda text: smart_write.place_near("a", text, "text", "above", "black"),
+    lambda text: smart_write.place_in_empty_space(text, "text", "black", 600, 400),
+], ids=["place_near", "place_in_empty_space"])
+def test_four_line_text_stays_clear_of_the_shape_below_it(board, monkeypatch, place):
+    from tools.placement import overlaps
+    shape = {"id": "shape:a", "type": "geo", "x": 600, "y": 500, "w": 200, "h": 120}
+    monkeypatch.setitem(state.canvas_state, "shapes", [shape])
+    place("1\n2\n3\n4")
+    (action,) = _drain(state.canvas_action_queue)
+    text = action["payload"]
+    # Four lines of size "m" text are about 130px tall in the browser.
+    assert not overlaps(text["x"], text["y"], 260, 130, [shape], 0), text
+
+
 def test_board_clear_resets_local_placements(board):
     from tools.snapshot import apply_snapshot
     smart_write.place_in_empty_space("x", "note", "yellow", 10, 10)
