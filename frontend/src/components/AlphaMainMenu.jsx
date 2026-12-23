@@ -77,9 +77,9 @@ export function AlphaMainMenu() {
         if (migrated.type === "error") throw new Error(migrated.reason)
         for (const record of Object.values(migrated.value)) {
           schema.validateRecord(editor.store, record, "initialize", null)
-          // A record can be valid but impossible to draw, such as a stroke with corrupted points.
-          // shortcut: arrows are not checked, because tldraw can only outline one that is already on the board.
-          if (record.typeName === "shape" && record.type !== "arrow") editor.getShapeUtil(record).getGeometry(record)
+          // Stroke points are encoded text that validation doesn't decode, so outline each stroke to prove it can be drawn.
+          // Only strokes: tldraw outlines arrows and text from the live board, where the file's shapes are not yet.
+          if (record.props?.segments) editor.getShapeUtil(record).getGeometry(record)
         }
         loadSnapshot(editor.store, snapshot)
       } catch (err) {

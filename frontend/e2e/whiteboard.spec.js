@@ -285,7 +285,7 @@ test.describe('Save and load canvas', () => {
     await board.open()
     await board.stroke(LINE)
     await expect.poll(() => board.types()).toEqual(['draw'])
-    // Shapes such as arrows look themselves up on the board, where the file's shapes are not yet.
+    // Arrows and text look themselves up on the board, where the file's shapes are not yet.
     const count = await page.evaluate(() => {
       const editor = window.__alphaEditor
       const richText = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }] }
