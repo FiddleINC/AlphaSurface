@@ -190,6 +190,42 @@ def test_board_clear_resets_local_placements(board):
     assert state._local_placed == []
 
 
+def _snapshot(*shapes, viewport=None):
+    """Apply a snapshot listing (id, x, y) boxes, as the browser sends it."""
+    from tools.snapshot import apply_snapshot
+    apply_snapshot({
+        "blurryShapes": [{"shapeId": i, "type": "geo", "x": x, "y": y, "w": 220, "h": 120} for i, x, y in shapes],
+        "shape_count": 2,
+        "viewport": viewport or {"x": 0, "y": 0, "w": 1600, "h": 1000, "zoom": 1},
+    })
+
+
+def test_deleting_a_confirmed_shape_frees_its_spot(board):
+    state._register_local(600, 500, 220, 120, "shape:new")
+    _snapshot(("a", 0, 0), ("new", 600, 500))
+    assert smart_write._is_occupied(600, 500)
+    _snapshot(("a", 0, 0))
+    assert not smart_write._is_occupied(600, 500)
+
+
+def test_shape_not_yet_in_a_snapshot_keeps_its_spot(board):
+    state._register_local(600, 500, 220, 120, "shape:new")
+    _snapshot(("a", 0, 0))
+    assert smart_write._is_occupied(600, 500)
+
+
+def test_shape_scrolled_out_of_view_keeps_its_latest_spot_until_seen_deleted(board):
+    state._register_local(600, 500, 220, 120, "shape:new")
+    _snapshot(("new", 600, 500))
+    _snapshot(("new", 900, 500))  # the user moved it
+    # The view's left edge touches the shape's right edge, which is not "in view".
+    _snapshot(("a", 0, 0), viewport={"x": 1120, "y": 0, "w": 1600, "h": 1000, "zoom": 1})
+    assert smart_write._is_occupied(900, 500)
+    assert not smart_write._is_occupied(600, 500, pw=100)
+    _snapshot(("a", 0, 0))  # back in view, and gone
+    assert not smart_write._is_occupied(900, 500)
+
+
 # ── Sub-agent layout ─────────────────────────────────────────────────────────
 
 def test_research_keeps_up_to_eight_long_bullets(board, monkeypatch):

@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from "react"
 
-const PREFS_KEY = "alpha_surface_ink_prefs"
+const PREFS_KEY = "alpha_surface_ink_prefs" // the old product name: changing it loses saved preferences
 
 function loadPrefs() {
   try {

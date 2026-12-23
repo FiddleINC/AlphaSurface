@@ -1,7 +1,7 @@
 [project]
 name = "backend"
 version = "0.1.0"
-description = "AlphaSurface whiteboard backend: Claude canvas agent, ink recognition, Realtime voice keys"
+description = "Alpona whiteboard backend: Claude canvas agent, ink recognition, Realtime voice keys"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.8.0",

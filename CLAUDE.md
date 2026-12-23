@@ -1,4 +1,4 @@
-# AlphaSurface
+# Alpona
 
 Handwriting-first AI whiteboard. React + tldraw frontend, FastAPI backend. Claude does the reasoning, canvas actions and handwriting recognition; the OpenAI Realtime API does voice only. `README.md` has the feature list, project structure and configuration.
 

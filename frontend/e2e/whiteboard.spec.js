@@ -29,6 +29,16 @@ test.describe('drawing', () => {
     await expect.poll(async () => (await board.shapes()).map(s => s.id)).toEqual([before.id])
   })
 
+  test('shows the name Alpona and still opens boards saved as AlphaSurface', async ({ board, page }) => {
+    await page.goto('/')
+    await expect(page).toHaveTitle('Alpona Whiteboard')
+    await expect(page.getByRole('heading', { name: 'Alpona', exact: true })).toBeVisible()
+    await board.open()
+    // Saved boards live in the browser under this key; a new one would open an empty board.
+    await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).map(d => d.name)))
+      .toContain('TLDRAW_DOCUMENT_v2alphasurface')
+  })
+
   test('pencil only: a finger pans instead of drawing, a two-finger tap undoes', async ({ board, page }) => {
     await board.open()
     await board.stroke(LINE)
