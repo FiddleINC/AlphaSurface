@@ -2,6 +2,8 @@
 
 import asyncio
 
+import anthropic
+
 from tools.placement import find_free_spot
 from tools.state import canvas_state
 
@@ -29,13 +31,21 @@ def find_empty_note_position(note_w: int = 320, note_h: int = 140) -> tuple[int,
 
 async def emit_failure_note(broadcast_fn, agent_name: str, error: Exception | str) -> None:
     """Broadcast a visible canvas note when a sub-agent fails."""
-    message = str(error).strip() if error is not None else "unknown error"
-    lower = message.lower()
-    if "429" in lower or "rate" in lower or "overloaded" in lower:
+    # Classify by type and status, never loose words: "generate" contains "rate".
+    # Errors sent mid-stream keep the stream's 200 status, so `type` is checked too.
+    status = getattr(error, "status_code", None)
+    kind = getattr(error, "type", None)
+    if status in (429, 529) or kind in ("rate_limit_error", "overloaded_error"):
         user_text = "Temporary capacity limit. Please try again in a moment."
-    elif "timed out" in lower or "timeout" in lower:
+    elif "Timeout" in type(error).__name__ or kind == "timeout_error":  # SDK, HTTP library and built-in timeouts
         user_text = "That took too long. Try a shorter prompt or retry now."
-    elif "401" in lower or "403" in lower or "auth" in lower or "key" in lower:
+    elif (
+        status in (401, 403)
+        or kind in ("authentication_error", "permission_error")
+        or isinstance(error, anthropic.CredentialsError)
+        # With no API key configured, the SDK raises a plain TypeError.
+        or "Could not resolve authentication method" in str(error)
+    ):
         user_text = "Authorization issue detected. Please verify provider credentials."
     else:
         user_text = "Could not complete that request. Please retry with a clearer prompt."
