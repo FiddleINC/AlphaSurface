@@ -36,6 +36,13 @@ cd frontend && npm ci && npm run lint && npm run build && npm test
 - **Models and settings** go in `backend/model_config.py` with an env override and a row in the README table.
 - **Keys stay on the backend.** The browser only ever gets a short-lived Realtime key.
 
+## Small code, focused reviews
+
+- Writing or fixing code: follow `.claude/skills/ponytail/SKILL.md` (level: full). Reuse what is here and make the smallest change that fully solves the problem.
+- Reviewing: use sections 1 to 3 of `.claude/skills/ponytail-review/SKILL.md`. Report real problems only, briefly, each with the case that makes it fail. Code that should not exist is worth reporting, but blocks a merge only if it causes a real problem.
+- This file, and any output format you were given, win over those skills. In particular, a change in behaviour always comes with a test.
+- Both are copies of [Ponytail](https://github.com/DietrichGebert/ponytail) at commit `c018488` (MIT). Update them on purpose, after reading the changes.
+
 ## Not safe for public use yet
 
 The backend keeps one board in memory, shared by every connected browser, and has no login or rate limits. Don't deploy it publicly or add features that assume separate users until that is fixed.
