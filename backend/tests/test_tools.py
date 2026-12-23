@@ -168,6 +168,19 @@ def test_four_line_text_stays_clear_of_the_shape_below_it(board, monkeypatch, pl
     assert not overlaps(text["x"], text["y"], 260, 130, [shape], 0), text
 
 
+@pytest.mark.parametrize("asked, placed", [
+    ((-2900, -1900), (-2900, -1900)),
+    ((0, 0), (-2520, -1700)),  # 0 means "start from the visible area"
+    ((-2900, 0), (-2900, -1700)),
+    ((0, -1900), (-2520, -1900)),
+])
+def test_place_in_empty_space_respects_negative_positions(board, monkeypatch, asked, placed):
+    monkeypatch.setitem(state.canvas_state, "viewport", {"x": -3000, "y": -2000, "w": 1600, "h": 1000, "zoom": 1})
+    smart_write.place_in_empty_space("x", "note", "yellow", *asked)
+    (action,) = _drain(state.canvas_action_queue)
+    assert (action["payload"]["x"], action["payload"]["y"]) == placed
+
+
 def test_board_clear_resets_local_placements(board):
     from tools.snapshot import apply_snapshot
     smart_write.place_in_empty_space("x", "note", "yellow", 10, 10)
