@@ -55,7 +55,9 @@ function inkText(shape) {
   return shape?.meta?.ink?.lead ? shape.meta.ink.text || shape.meta.ink.summary : ""
 }
 
-export function InkToolbar({ sendMessage, aiConnected }) {
+const NO_BACKEND = "Can't reach the AI. Check that the backend is running."
+
+export function InkToolbar({ sendMessage, connected, aiProblem }) {
   const editor = useEditor()
   const ink = useInkState()
   const [toast, setToast] = useState("")
@@ -103,7 +105,7 @@ export function InkToolbar({ sendMessage, aiConnected }) {
   }
 
   const handleAsk = async () => {
-    if (!aiConnected) { flash("AI is offline"); return }
+    if (!connected) { flash(NO_BACKEND); return }
     const shapes = selection.length > 0
       ? selection
       : editor.getCurrentPageShapes().filter(s => {
@@ -114,7 +116,8 @@ export function InkToolbar({ sendMessage, aiConnected }) {
 
     try {
       await askAboutShapes(editor, shapes, sendMessage)
-      flash(selection.length ? "Asked AI about the selection" : "Asked AI about the screen")
+      // With a known problem, still ask: the user may have fixed it since. The backend answers either way.
+      if (!aiProblem) flash(selection.length ? "Asked AI about the selection" : "Asked AI about the screen")
     } catch (err) {
       console.warn("[Ink] Ask failed", err)
       flash("Could not send to AI")
@@ -128,7 +131,7 @@ export function InkToolbar({ sendMessage, aiConnected }) {
   }
 
   const handleExplain = () => {
-    if (!aiConnected) { flash("AI is offline"); return }
+    if (!connected) { flash(NO_BACKEND); return }
     if (editor.getCurrentPageShapeIds().size === 0) { flash("Write something first"); return }
     explainBoard(editor)
   }
@@ -139,7 +142,7 @@ export function InkToolbar({ sendMessage, aiConnected }) {
     ink.status === "reading" ? "Reading ink…"
     : ink.status === "tidying" ? "Tidying…"
     : ink.status === "unavailable" || ink.status === "rate_limited" ? ink.lastError
-    : toast || ink.caption || (selectedRead ? `Reads: ${selectedRead}` : "")
+    : toast || ink.caption || aiProblem || (selectedRead ? `Reads: ${selectedRead}` : "")
 
   return (
     <>

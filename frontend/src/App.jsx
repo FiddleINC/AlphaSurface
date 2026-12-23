@@ -21,7 +21,7 @@ export default function App() {
       {/* tldraw reads its license from VITE_TLDRAW_LICENSE_KEY (see README).
           Without one it runs unlicensed on localhost for development. */}
       <Tldraw
-        persistenceKey="alphasurface"
+        persistenceKey="alphasurface" // the old product name: changing it hides saved boards
         forceMobile
         components={{ MainMenu: AlphaMainMenu }}
       >

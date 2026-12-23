@@ -28,7 +28,7 @@ export function StartScreen({ onStart }) {
     }}>
       <div style={card}>
         <img src="/icons/icon.svg" alt="" width={64} height={64} style={{ borderRadius: 16 }} />
-        <h1 style={{ fontSize: 24, margin: "16px 0 8px" }}>AlphaSurface</h1>
+        <h1 style={{ fontSize: 24, margin: "16px 0 8px" }}>Alpona</h1>
         <p style={{ margin: 0, color: "rgba(255,255,255,0.6)", lineHeight: 1.5, fontSize: 15 }}>
           Write and sketch with your pencil or finger. The AI reads your ink, answers next to it,
           and you can talk to it while you draw.

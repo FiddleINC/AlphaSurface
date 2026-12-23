@@ -1,4 +1,4 @@
-# AlphaSurface: guide for agents
+# Alpona: guide for agents
 
 Read `CLAUDE.md` first. It has the architecture, the checks to run and the rules that are easy to break, and it applies to every agent.
 
