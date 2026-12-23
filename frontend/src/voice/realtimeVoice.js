@@ -13,7 +13,7 @@
 import { OpenAIRealtimeWebRTC, RealtimeAgent, RealtimeSession, tool } from "@openai/agents/realtime"
 import { z } from "zod"
 
-const INSTRUCTIONS = `You are the voice of AlphaSurface, an AI partner on a shared whiteboard.
+const INSTRUCTIONS = `You are the voice of Alpona, an AI partner on a shared whiteboard.
 The user writes and sketches with a pencil or finger while talking to you.
 You cannot see the board yourself. For ANYTHING involving the board — what they wrote or drew,
 answering or checking their work, writing, drawing, marking, tidying, organizing, research,
@@ -83,7 +83,7 @@ export async function startRealtimeVoice({ send, explain, onState, onDisconnect 
   })
 
   const agent = new RealtimeAgent({
-    name: "AlphaSurface", instructions: INSTRUCTIONS, tools: [useWhiteboard, explainBoardTool],
+    name: "Alpona", instructions: INSTRUCTIONS, tools: [useWhiteboard, explainBoardTool],
   })
 
   // Our own <audio> element so the speaker toggle can mute playback.
