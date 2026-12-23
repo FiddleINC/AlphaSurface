@@ -6,7 +6,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[2] / ".github" / "scripts"))
 
-from factory_board import CI, CODEX, place_issue, place_pull, render  # noqa: E402
+import factory_board  # noqa: E402
+from factory_board import CI, CODEX, fetch, place_issue, place_pull, render  # noqa: E402
 
 OWNER = "FiddleINC"
 REPO = {"full_name": "FiddleINC/AlphaSurface"}
@@ -82,6 +83,27 @@ def issue(number=9, *names, **changes):
 def test_place_pull(changes, section, reason):
     placed, why = place_pull(pull(**changes), OWNER)
     assert placed == section and reason in why
+
+
+def test_moving_a_protected_file_still_needs_the_owner(monkeypatch):
+    def github(*args):
+        path = args[-1]
+        if "/files?" in path:
+            return [[{"filename": "README.md"}, {"filename": "docs/rules.md", "previous_filename": "CLAUDE.md"}]]
+        if "/issues?" in path:
+            return [[{"number": 90, "pull_request": {}}]]
+        if "/check-runs?" in path:
+            return {"check_runs": runs()}
+        if "/comments?" in path:
+            return [[codex()]]
+        if "/reviews?" in path:
+            return [[review()]]
+        return pull()
+
+    monkeypatch.setattr(factory_board, "gh", github)
+    _, [pr] = fetch("repos/x")
+    placed, why = place_pull(pr, OWNER)
+    assert placed == "Waiting for the owner" and "`CLAUDE.md`" in why
 
 
 @pytest.mark.parametrize("ticket, section, reason", [

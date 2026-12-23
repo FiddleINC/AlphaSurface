@@ -35,6 +35,8 @@ def checkout(tmp_path, monkeypatch):
     (tmp_path / "backend").mkdir()
     (tmp_path / "backend/leaky.py").write_text("import os\nKEY = 'example'\n")
     (tmp_path / "backend/hidden.py").write_text("TOKEN = 'example'\n")
+    (tmp_path / "backend/a.py").write_text("\n\neval(a)\n")
+    (tmp_path / "backend/b.py").write_text("\n" * 8 + "eval(b)\n")
     monkeypatch.chdir(tmp_path)
 
 
@@ -73,6 +75,21 @@ def test_a_dismissed_secret_ticket_comes_back_when_the_value_changes():
         assert plan([after], [dismissed]) == ([after], [])
         assert "a real one" not in after["body"]
         Path(path).write_text(original)
+
+
+def test_a_dismissed_rule_ticket_comes_back_only_for_a_new_finding():
+    rule, path = "python.lang.security.eval", Path("backend/a.py")
+
+    def scan(text, *lines):
+        path.write_text(text)
+        return build_tickets({}, {"results": [finding(rule, str(path), n) for n in lines]})[0]
+
+    dismissed = issue(scan("eval(a)\n", 1), "closed", "not_planned")
+    moved = scan("import os\neval(a)\n", 2)
+    assert plan([moved], [dismissed]) == ([], [])
+    for text, lines in [("eval(a)\neval(b)\n", (1, 2)), ("eval(a)\neval(a)\n", (1, 2)), ("eval(b)\n", (1,))]:
+        after = scan(text, *lines)
+        assert plan([after], [dismissed]) == ([after], [])
 
 
 def test_the_scan_never_approves_its_own_tickets():

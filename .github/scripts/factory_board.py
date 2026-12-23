@@ -193,7 +193,9 @@ def fetch(repo):
         pr["runs"] = gh(f"{repo}/commits/{pr['head']['sha']}/check-runs?per_page=100")["check_runs"]
         pr["comments"] = every(f"issues/{number}/comments?per_page=100")
         pr["reviews"] = every(f"pulls/{number}/reviews?per_page=100")
-        pr["files"] = [f["filename"] for f in every(f"pulls/{number}/files?per_page=100")]
+        # Both names of a renamed file, so moving a protected file doesn't unprotect it.
+        pr["files"] = [f[key] for f in every(f"pulls/{number}/files?per_page=100")
+                       for key in ("filename", "previous_filename") if key in f]
         pulls.append(pr)
     return issues, pulls
 

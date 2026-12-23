@@ -16,7 +16,7 @@ MARKER = re.compile(r"<!-- security-scan:(\S+) (\w+) -->")
 
 
 def ticket(key, ids, title, problem, done, labels=("security",)):
-    digest = hashlib.sha256("\n".join(sorted(set(ids))).encode()).hexdigest()[:12]
+    digest = hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()[:12]
     body = (
         f"**Problem:** {problem}\n\n**Done when**\n"
         + "\n".join(f"- {line}" for line in done)
@@ -59,15 +59,16 @@ def build_tickets(trivy, semgrep):
         if "secrets" in r["check_id"].split("."):
             secrets.append(flagged_text(r["path"], r["start"]["line"], r["end"]["line"]))
         elif r["extra"]["metadata"].get("confidence") != "LOW":  # mostly false alarms
-            rules[r["check_id"]].append((r["path"], r["start"]["line"], r["extra"]["message"].strip()))
+            rules[r["check_id"]].append((r["path"], r["start"]["line"], r["extra"]["message"].strip(),
+                                         flagged_text(r["path"], r["start"]["line"], r["end"]["line"])))
 
     for rule, places in rules.items():
         tickets.append(ticket(
             f"rule:{rule}",
-            [path for path, _, _ in places],  # not lines, which move with unrelated edits
+            [text for *_, text in places],  # not line numbers, which move with unrelated edits
             f"Security: {rule.split('.')[-1]} in {places[0][0]}" + (f" and {len(places) - 1} more" if len(places) > 1 else ""),
             f"the scan rule `{rule}` matched.\n\n{places[0][2]}\n\n"
-            + "\n".join(f"- `{path}` line {line}" for path, line, _ in places),
+            + "\n".join(f"- `{path}` line {line}" for path, line, *_ in places),
             [
                 "Each place is fixed, or shown in the pull request to be a false alarm and marked with a "
                 "`nosemgrep: <rule>` comment that gives the reason.",
