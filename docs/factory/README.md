@@ -2,7 +2,7 @@
 
 The instructions for the scheduled Claude agents that maintain this repository, kept here for history and as a backup. [Issue 14](https://github.com/FiddleINC/AlphaSurface/issues/14) explains how a ticket moves between them.
 
-**These files are copies.** The agents run from the owner's scheduled tasks in Claude, so editing a file here changes nothing until the owner updates the matching task. Change both together.
+**These files are copies.** The agents run from the owner's scheduled tasks in Claude, so editing a file here does not change the matching task. Change both together. One exception: the check-in reads step (3) of `scout.md` from `main`, so a change to it applies to check-ins as soon as it is merged.
 
 | Agent | When (Brussels time) | Session | Does |
 |---|---|---|---|

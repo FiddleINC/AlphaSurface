@@ -16,6 +16,9 @@ from security_tickets import BOT, gh
 MARKER = "<!-- factory-board -->"
 CODEX = "chatgpt-codex-connector[bot]"
 CI = {"Backend tests", "Frontend lint and build", "Browser tests"}
+# Agents may not merge changes to these. Login, secrets and spending can't be told from a path: the scout reads the diff.
+OWNER_ONLY = (".github/", ".claude/", "docs/factory/", "CLAUDE.md", "AGENTS.md",
+              "backend/prompts/", "backend/brain/modes.py", "backend/model_config.py")
 SECTIONS = {
     "Merge next": "For the scout and the check-in: every check passed. Read the change, then merge it.",
     "Fix next": "For the fixer.",
@@ -96,6 +99,9 @@ def place_pull(pr, owner):
         return "Inspect next", ""
     if pr["blockers"]:
         return "Blocked", "all checks passed, but its ticket is waiting for " + ", ".join(f"#{n}" for n in pr["blockers"])
+    owner_only = [path for path in pr["files"] if path.startswith(OWNER_ONLY)]
+    if owner_only:
+        return "Waiting for the owner", f"review and merge: all checks passed, and it changes `{owner_only[0]}`"
     return "Merge next", ""
 
 
@@ -187,6 +193,7 @@ def fetch(repo):
         pr["runs"] = gh(f"{repo}/commits/{pr['head']['sha']}/check-runs?per_page=100")["check_runs"]
         pr["comments"] = every(f"issues/{number}/comments?per_page=100")
         pr["reviews"] = every(f"pulls/{number}/reviews?per_page=100")
+        pr["files"] = [f["filename"] for f in every(f"pulls/{number}/files?per_page=100")]
         pulls.append(pr)
     return issues, pulls
 

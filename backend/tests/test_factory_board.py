@@ -33,7 +33,7 @@ def pull(**changes):
     """An agent's pull request that has passed everything."""
     return {"number": 90, "title": "Fix it", "body": "Closes #9", "html_url": "https://x/90", "draft": False,
             "labels": named("agent-built"), "mergeable": True, "head": {"sha": "new", "repo": REPO}, "base": {"repo": REPO},
-            "runs": runs(), "comments": [codex()], "reviews": [review()], "blockers": [], **changes}
+            "runs": runs(), "comments": [codex()], "reviews": [review()], "files": ["frontend/a.js"], "blockers": [], **changes}
 
 
 def issue(number=9, *names, **changes):
@@ -68,6 +68,7 @@ def issue(number=9, *names, **changes):
     # What only the owner may do.
     ({"reviews": [review("NEEDS HUMAN")]}, "Waiting for the owner", "decide"),
     ({"labels": named("agent-built", "needs-human"), "runs": runs("failure")}, "Waiting for the owner", "decide"),
+    ({"files": ["README.md", ".github/workflows/ci.yml"]}, "Waiting for the owner", "`.github/workflows/ci.yml`"),
     ({"head": {"sha": "new", "repo": None}}, "Waiting for the owner", "outside this repository"),
     # Every pull request from this repository is inspected before the owner is asked, whatever its labels.
     ({"labels": [], "reviews": []}, "Inspect next", ""),
@@ -75,6 +76,7 @@ def issue(number=9, *names, **changes):
     ({"labels": named("agent-built", "needs-human"), "reviews": []}, "Inspect next", ""),
     ({"labels": named("agent-built", "needs-human"), "reviews": [review("NEEDS HUMAN", sha="old")]}, "Inspect next", ""),
     ({"labels": named("agent-built", "needs-human"), "reviews": [], "runs": runs(None)}, "Waiting for checks", "CI"),
+    # A pass never overrules the label: only the owner takes it off.
     ({"labels": named("agent-built", "needs-human")}, "Waiting for the owner", "decide"),
 ])
 def test_place_pull(changes, section, reason):
