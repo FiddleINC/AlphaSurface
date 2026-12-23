@@ -161,6 +161,7 @@ backend/
 ├── prompts/system.txt      # The agent's instructions
 └── tests/                  # pytest (no API keys needed)
 frontend/
+├── e2e/                    # Browser tests + the fake backend they use
 ├── src/
 │   ├── App.jsx, components/StartScreen.jsx
 │   ├── agent/AlphaSurfaceInner.jsx   # WebSocket, snapshots, voice wiring, captions
@@ -176,9 +177,12 @@ frontend/
 ## Development
 
 ```bash
-cd backend && uv run pytest     # 46 tests, all offline (fake Claude/OpenAI clients)
-cd frontend && npx eslint src   # lint
+cd backend && uv run pytest     # offline (fake Claude/OpenAI clients)
+cd frontend && npm run lint
+cd frontend && npm test         # browser tests against a fake backend
 ```
+
+The browser tests need Chromium once: `npx playwright install chromium`. None of the tests need API keys. CI (`.github/workflows/ci.yml`) runs all of them, plus the build, on every pull request. Working conventions for AI agents and people are in `CLAUDE.md`.
 
 **Add a canvas tool:** write a function with type hints and a clear docstring in `backend/tools/`, then add it to `AGENT_TOOLS` in `tools/__init__.py`. Its schema is generated from the signature. If it emits a new action type, handle that type in `frontend/src/canvas/canvasActions.js` (and add it to `PAYLOAD_ACTIONS` there). Send shape ids with the `shape:` prefix (`tools.state.full_id`); Claude sees them without it.
 
