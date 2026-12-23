@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:fullstack": "playwright test -c playwright.fullstack.config.js"
   },
   "dependencies": {
     "@openai/agents": "0.21.0",

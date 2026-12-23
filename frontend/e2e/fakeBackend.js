@@ -24,6 +24,12 @@ function stubTldrawAsset(route) {
   return route.fulfill({ headers, body: '' })
 }
 
+/** Block everything outside localhost, so a test can never reach a real AI service. */
+export async function blockNetwork(page) {
+  await page.route(url => url.hostname !== 'localhost', route => route.abort())
+  await page.route('https://cdn.tldraw.com/**', stubTldrawAsset)
+}
+
 class FakeBackend {
   sent = []            // messages the app sent over /ws
   recognizeCalls = []  // bodies posted to /api/ink/recognize
@@ -36,8 +42,7 @@ class FakeBackend {
   #socket = null
 
   async install(page) {
-    await page.route(url => url.hostname !== 'localhost', route => route.abort())
-    await page.route('https://cdn.tldraw.com/**', stubTldrawAsset)
+    await blockNetwork(page)
     await page.route('**/api/ink/recognize', async route => {
       const body = route.request().postDataJSON()
       this.recognizeCalls.push(body)
@@ -74,7 +79,7 @@ class FakeBackend {
   }
 }
 
-class Board {
+export class Board {
   constructor(page) {
     this.page = page
   }

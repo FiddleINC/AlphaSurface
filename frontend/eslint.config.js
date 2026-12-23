@@ -28,7 +28,7 @@ export default defineConfig([
   },
   {
     // Run by Node, not the browser; Playwright's `use` fixture is not a React hook.
-    files: ['*.config.js', 'e2e/**/*.js'],
+    files: ['*.config.js', 'e2e*/**/*.js'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: { 'react-hooks/rules-of-hooks': 'off' },
   },
