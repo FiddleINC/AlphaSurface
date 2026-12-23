@@ -16,10 +16,10 @@ Run all of these before you push. CI runs the same ones on every pull request.
 
 ```bash
 cd backend && uv run pytest
-cd frontend && npm ci && npm run lint && npm run build && npm test
+cd frontend && npm ci && npm run lint && npm run build && npm test && npm run test:fullstack
 ```
 
-- None of them need API keys or a running server. Backend tests use fake Claude/OpenAI clients; browser tests (`frontend/e2e/`) use `e2e/fakeBackend.js`. Keep it that way: tests never call a real AI service.
+- None of them need API keys or a running server. Backend tests use fake Claude/OpenAI clients; browser tests (`frontend/e2e/`) use `e2e/fakeBackend.js`; the full-stack test (`frontend/e2e-fullstack/`) starts the real backend and frontend with `fakeClaude.js` in place of Claude. Keep it that way: tests never call a real AI service.
 - First browser run on a new machine: `npx playwright install chromium`.
 - A change in behaviour comes with a test. UI or canvas behaviour goes in `frontend/e2e/`, backend logic in `backend/tests/`.
 - Never skip, delete or loosen a test to get a pass. If a test is wrong, say why in the pull request.
