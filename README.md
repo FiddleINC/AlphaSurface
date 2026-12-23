@@ -187,7 +187,7 @@ cd frontend && npm run lint
 cd frontend && npm test         # browser tests against a fake backend
 ```
 
-The browser tests need Chromium once: `npx playwright install chromium`. None of the tests need API keys. CI (`.github/workflows/ci.yml`) runs all of them, plus the build, on every pull request. Working conventions for AI agents and people are in `CLAUDE.md`.
+The browser tests need Chromium once: `npx playwright install chromium`. None of the tests need API keys. CI (`.github/workflows/ci.yml`) runs all of them, plus the build, on every pull request. Working conventions for AI agents and people are in `CLAUDE.md`; the scheduled agents that maintain the repo are described in [`docs/factory`](docs/factory/README.md).
 
 **Security scan:** `.github/workflows/security.yml` runs [Trivy](https://trivy.dev) (vulnerable packages, leaked secrets) and [Semgrep](https://semgrep.dev) (code, Dockerfile, workflows) daily and on every push to `main`. It files one issue per lockfile or rule, labelled `security`, keeps it up to date while it is open, and never files it twice. Add `agent-ready` to hand an issue to the builder agent; leaked secrets get `needs-human` instead. Closing an issue as *not planned* silences it until the findings change.
 
