@@ -62,36 +62,39 @@ Forked from the open-source [AlphaSurface](https://github.com/adr1en360/AlphaSur
 ### Prerequisites
 
 - Python 3.12+ with [uv](https://docs.astral.sh/uv/)
-- Node.js 18+
+- Node.js 20.19+ or 22.12+
 - A [Claude Console](https://platform.claude.com) account (required). Sign in with the [`ant` command-line tool](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart), or use an API key
 - An [OpenAI API key](https://platform.openai.com) with Realtime API access (optional; enables voice)
 
-### 1. Claude access
+### Start the app
 
-Sign in once, on the computer that runs the backend:
+From the repository root:
 
 ```bash
-ant auth login
+python3 start.py    # Windows: py start.py
 ```
 
-This opens your browser and saves the sign-in on that computer, where the Claude library finds it. AlphaSurface never reads or stores it itself.
+This installs what is needed, starts the backend and frontend, and prints the address to open (http://localhost:5173). Ctrl+C stops both. If something is missing, it stops and says what to do. The first time, that is usually signing in to Claude: run `ant auth login`, then start again.
+
+### Keys and sign-in
+
+`ant auth login` opens your browser and saves the sign-in on that computer, where the Claude library finds it. AlphaSurface never reads or stores it itself.
 
 **Backup: an API key.** Put `ANTHROPIC_API_KEY=your_anthropic_key` in `backend/.env`. If both are set, the key is used, so remove the key to use the sign-in.
 
-If the app says Claude rejected the key or the sign-in expired, sign in again or replace the key, then restart the backend.
+**Voice (optional).** Put `OPENAI_API_KEY=your_openai_key` in `backend/.env`. Without it, voice is off.
 
-### 2. Backend
+If the app says Claude rejected the key or the sign-in expired, sign in again or replace the key, then restart the app.
+
+### Run the two parts separately
+
+For development, in two terminals. The backend restarts when its code changes:
 
 ```bash
 cd backend
 uv sync
-echo 'OPENAI_API_KEY=your_openai_key' >> .env   # optional: without it, voice is off
 uv run uvicorn main:app --reload --port 8000
 ```
-
-Check it: `curl localhost:8000/health` → `{"claude": true, "voice": true, …}`. `claude` is true when a key or sign-in is found; Claude checks it on first use.
-
-### 3. Frontend
 
 ```bash
 cd frontend
@@ -99,7 +102,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173.
+Check the backend: `curl localhost:8000/health` → `{"claude": true, "voice": true, …}`. `claude` is true when a key or sign-in is found; Claude checks it on first use.
 
 ### Using it on a tablet
 
@@ -162,7 +165,9 @@ Use HTTPS in production and keep API keys on the backend only.
 The app was called AlphaSurface until December 2026. The repository, the `ALPHASURFACE_*` settings and some internal names still use the old name, and so do the keys that hold saved boards and preferences.
 
 ```
+start.py                    # Installs and starts everything
 backend/
+├── check_access.py         # Key and sign-in checks for start.py
 ├── main.py                 # FastAPI: WebSocket hub, wiring
 ├── model_config.py         # Models + provider settings (env-overridable)
 ├── brain/
