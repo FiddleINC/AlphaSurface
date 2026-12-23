@@ -40,6 +40,10 @@ NO_CLAUDE_ACCESS = (
 )
 
 
+# The example values in the README's setup section.
+PLACEHOLDER_KEYS = ("your_anthropic_key", "your_openai_key")
+
+
 def claude_key_variable() -> str | None:
     """Name of the variable that supplies a key. The library uses it before any saved sign-in."""
     return next((v for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN") if os.environ.get(v)), None)
@@ -55,4 +59,4 @@ def has_claude_credentials() -> bool:
 
 
 def has_openai_credentials() -> bool:
-    return bool(os.environ.get("OPENAI_API_KEY"))
+    return os.environ.get("OPENAI_API_KEY", "").strip() not in ("", *PLACEHOLDER_KEYS)
