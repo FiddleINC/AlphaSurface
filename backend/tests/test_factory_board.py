@@ -69,8 +69,15 @@ def issue(number=9, *names, **changes):
     ({"reviews": [review("NEEDS HUMAN")]}, "Waiting for the owner", "decide"),
     ({"labels": named("agent-built", "needs-human"), "runs": runs("failure")}, "Waiting for the owner", "decide"),
     ({"files": ["README.md", ".github/workflows/ci.yml"]}, "Waiting for the owner", "`.github/workflows/ci.yml`"),
-    ({"labels": [], "reviews": []}, "Waiting for the owner", "agents only merge their own work"),
-    ({"head": {"sha": "new", "repo": None}}, "Waiting for the owner", "agents only merge their own work"),
+    ({"head": {"sha": "new", "repo": None}}, "Waiting for the owner", "outside this repository"),
+    # Every pull request from this repository is inspected before the owner is asked, whatever its labels.
+    ({"labels": [], "reviews": []}, "Inspect next", ""),
+    ({"labels": []}, "Merge next", ""),
+    ({"labels": named("agent-built", "needs-human"), "reviews": []}, "Inspect next", ""),
+    ({"labels": named("agent-built", "needs-human"), "reviews": [review("NEEDS HUMAN", sha="old")]}, "Inspect next", ""),
+    ({"labels": named("agent-built", "needs-human"), "reviews": [], "runs": runs(None)}, "Waiting for checks", "CI"),
+    # A pass never overrules the label: only the owner takes it off.
+    ({"labels": named("agent-built", "needs-human")}, "Waiting for the owner", "decide"),
 ])
 def test_place_pull(changes, section, reason):
     placed, why = place_pull(pull(**changes), OWNER)

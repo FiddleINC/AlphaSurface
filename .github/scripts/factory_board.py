@@ -20,7 +20,7 @@ CI = {"Backend tests", "Frontend lint and build", "Browser tests"}
 OWNER_ONLY = (".github/", ".claude/", "docs/factory/", "CLAUDE.md", "AGENTS.md",
               "backend/prompts/", "backend/brain/modes.py", "backend/model_config.py")
 SECTIONS = {
-    "Merge next": "For the scout: every check passed. Read the change, then merge it.",
+    "Merge next": "For the scout and the check-in: every check passed. Read the change, then merge it.",
     "Fix next": "For the fixer.",
     "Inspect next": "For the inspector: CI and Codex passed.",
     "Build next": "For builders, and any session looking for work.",
@@ -71,7 +71,7 @@ def place_pull(pr, owner):
     sha, names = pr["head"]["sha"], labels(pr)
     ci, codex = ci_state(pr["runs"]), codex_state(pr["comments"], sha)
     inspector = inspector_state(pr["reviews"], sha, owner)
-    by_agents = "agent-built" in names and (pr["head"]["repo"] or {}).get("full_name") == pr["base"]["repo"]["full_name"]
+    in_repo = (pr["head"]["repo"] or {}).get("full_name") == pr["base"]["repo"]["full_name"]
 
     to_fix = [text for wrong, text in [
         (ci == "failed", "failing checks"),
@@ -85,19 +85,20 @@ def place_pull(pr, owner):
         (codex == "waiting", "Codex"),
     ] if missing]
 
-    if "needs-human" in names or inspector == "NEEDS HUMAN":
+    if not in_repo:
+        return "Waiting for the owner", "decide on this pull request: it comes from outside this repository"
+    # The label alone doesn't skip the inspector: a clean change is inspected before the owner is asked.
+    if inspector == "NEEDS HUMAN" or "needs-human" in names and (to_fix or inspector != "waiting"):
         return "Waiting for the owner", "decide on this pull request"
     if to_fix:
         why = "to fix: " + ", ".join(to_fix)
-        return ("Fix next", why) if by_agents else ("Being built", f"{why}, by the session that opened it")
+        return ("Fix next", why) if "agent-built" in names else ("Being built", f"{why}, by the session that opened it")
     if waiting:
         return "Waiting for checks", ", ".join(waiting)
-    if by_agents and inspector == "waiting":
+    if inspector == "waiting":
         return "Inspect next", ""
     if pr["blockers"]:
         return "Blocked", "all checks passed, but its ticket is waiting for " + ", ".join(f"#{n}" for n in pr["blockers"])
-    if not by_agents:
-        return "Waiting for the owner", "review and merge: all checks passed, and agents only merge their own work"
     owner_only = [path for path in pr["files"] if path.startswith(OWNER_ONLY)]
     if owner_only:
         return "Waiting for the owner", f"review and merge: all checks passed, and it changes `{owner_only[0]}`"

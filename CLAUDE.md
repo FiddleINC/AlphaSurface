@@ -7,8 +7,8 @@ Handwriting-first AI whiteboard. React + tldraw frontend, FastAPI backend. Claud
 - Before changing anything, find or file the GitHub issue, give it a "Done when" list and mark it in progress. Work found along the way gets its own ticket.
 - **No task given? Find what is next:** run `GH_REPO=FiddleINC/AlphaSurface python3 .github/scripts/factory_board.py --print` on the latest `main`. Take the first ticket under "Build next" unless it says paused, and replace its `agent-ready` label with `agent-building` before you start, so nobody else takes it. Leave the other sections to their agents.
 - **Don't ask the owner what to work on or whether to merge.** The queue decides both. If it is empty or paused, say so and stop.
-- When the work is done and the checks pass, open the pull request without asking and label it `agent-built`, in any session. The inspector, fixer and scout then take it to the merge, so leave it to them. The limits in `docs/factory/` still apply.
-- If a pull request or ticket waits for the owner, label it `needs-human` and say what they need to decide. Without the label, the owner takes it that nothing is needed from them.
+- When the work is done and the checks pass, open the pull request without asking and label it `agent-built`, in any session. The inspector, fixer, scout and check-in then take it to the merge, so leave it to them. The limits in `docs/factory/` still apply.
+- If a pull request or ticket waits for the owner, label it `needs-human` and say what they need to decide. Without the label, the owner takes it that nothing is needed from them. On a pull request, leave the label to the inspector: it reviews first and adds the label only if the owner is needed. Anything it passes is merged without asking.
 
 ## Check your work
 
