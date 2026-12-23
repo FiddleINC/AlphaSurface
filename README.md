@@ -193,6 +193,8 @@ The browser tests need Chromium once: `npx playwright install chromium`. None of
 
 **Security scan:** `.github/workflows/security.yml` runs [Trivy](https://trivy.dev) (vulnerable packages, leaked secrets) and [Semgrep](https://semgrep.dev) (code, Dockerfile, workflows) daily and on every push to `main`. It files one issue per lockfile or rule, labelled `security`, keeps it up to date while it is open, and never files it twice. Add `agent-ready` to hand an issue to the builder agent; leaked secrets get `needs-human` instead. Closing an issue as *not planned* silences it until the findings change.
 
+**Work queue:** `.github/scripts/factory_board.py` works out what each agent picks up next from labels, priorities, checks, reviews and GitHub's "blocked by" links. Agents run it with `--print`; `.github/workflows/board.yml` keeps the same list in one pinned issue. To change what comes next, change those labels or links, not the issue.
+
 **Add a canvas tool:** write a function with type hints and a clear docstring in `backend/tools/`, then add it to `AGENT_TOOLS` in `tools/__init__.py`. Its schema is generated from the signature. If it emits a new action type, handle that type in `frontend/src/canvas/canvasActions.js` (and add it to `PAYLOAD_ACTIONS` there). Send shape ids with the `shape:` prefix (`tools.state.full_id`); Claude sees them without it.
 
 ---
