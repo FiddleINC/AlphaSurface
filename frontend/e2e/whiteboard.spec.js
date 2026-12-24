@@ -169,6 +169,30 @@ test.describe('AI', () => {
     await expect.poll(async () => (await board.shapes())[0]?.text).toBe('x = 3')
   })
 
+  test('stacking uses the requested gap, including 0, and 20 when it is missing or invalid', async ({ board, backend }) => {
+    await board.open()
+    const shapeIds = ['shape:a', 'shape:b', 'shape:c']
+    // Uneven spacing, so shapes left where they are never pass.
+    for (const [i, y] of [100, 250, 500].entries()) {
+      backend.send('add_geo', { id: shapeIds[i], x: 100, y, w: 200, h: 100 })
+    }
+    await expect.poll(() => board.types()).toEqual(['geo', 'geo', 'geo'])
+
+    const tops = async () => (await board.shapes()).map(s => s.y).sort((a, b) => a - b)
+    const spacing = async () => {
+      const [a, b, c] = await tops()
+      return [b - a - 100, c - b - 100]
+    }
+    for (const [gap, expected] of [[0, 0], [undefined, 20], [0, 0], ['wide', 20], [0, 0], [null, 20], [35, 35]]) {
+      backend.send('stack_shapes', { shapeIds, direction: 'vertical', gap })
+      await expect.poll(spacing, `gap ${gap}`).toEqual([expected, expected])
+    }
+
+    // Two shapes: tldraw ignores a gap of 0 here.
+    backend.send('stack_shapes', { shapeIds: shapeIds.slice(0, 2), direction: 'vertical', gap: 0 })
+    await expect.poll(async () => (await spacing())[0]).toBe(0)
+  })
+
   test('malformed and unknown actions are ignored', async ({ board, backend }) => {
     await board.open()
     backend.send('format_disk', { now: true })
