@@ -7,10 +7,10 @@ The instructions for the scheduled Claude agents that maintain this repository, 
 | Agent | When (Brussels time) | Session | Does |
 |---|---|---|---|
 | [Scout](scout.md) | daily 08:47 | fresh each run | Triages and files issues, merges what passes |
-| [Builder](builder.md) | daily 10:12 and 20:12 | fresh each run | Takes one ticket and opens a pull request |
-| [Fixer](fixer.md) | daily 11:12 and 21:12 | fresh each run, on Sonnet | Fixes what the reviews found |
-| [Inspector](inspector.md) | daily 11:42, 14:42, 18:42 and 21:42 | fresh each run | Reviews one pull request |
-| [Check-in](check-in.md) | daily, every two hours from 10:52 to 22:52 | fresh each run, on Sonnet | Merges what passes |
+| [Builder](builder.md) | daily 01:12, 10:12 and 20:12 | fresh each run | Takes one ticket and opens a pull request |
+| [Fixer](fixer.md) | daily 02:12, 11:12 and 21:12 | fresh each run, on Sonnet | Fixes what the reviews found |
+| [Inspector](inspector.md) | daily 02:42, 11:42, 14:42, 18:42 and 21:42 | fresh each run | Reviews one pull request |
+| [Check-in](check-in.md) | daily 03:52, and every two hours from 10:52 to 22:52 | fresh each run, on Sonnet | Merges what passes |
 | [Weekly report](weekly-report.md) | Friday 17:33 | the coordinating session | Reports progress to the owner |
 | [CTO / Tech Lead](cto.md) | monthly, on the 1st, 08:44 | its own permanent session | Measures flow and cost, adjusts run times, proposes the rest to the owner |
 
