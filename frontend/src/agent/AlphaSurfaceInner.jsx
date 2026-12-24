@@ -29,6 +29,15 @@ const OFFLINE_NOTICE_MS = 5000
 
 const caption = (text) => text && setInkState({ caption: text, captionAt: Date.now() })
 
+// Longer answers may not fit a three-line caption on a phone, or be read before it fades.
+const CAPTION_MAX_CHARS = 80
+
+const showAnswer = (text) => {
+  if (!text) return
+  const long = text.length > CAPTION_MAX_CHARS
+  setInkState({ answer: long ? text : "", caption: long ? "" : text, captionAt: Date.now() })
+}
+
 export function AlphaSurfaceInner({ config }) {
   const editor = useEditor()
   const [ws, setWs] = useState(null)
@@ -94,7 +103,7 @@ export function AlphaSurfaceInner({ config }) {
             voiceRef.current?.resolve(p.id, p.text)
             return
           case "ai_reply":
-            caption(p.text)
+            showAnswer(p.text)
             // Replies to voice requests are spoken by the voice tool call itself;
             // speak the others (Ask AI, auto-answer) if voice is on.
             if (p.source !== "voice") voiceRef.current?.speak(p.text)

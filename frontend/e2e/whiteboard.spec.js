@@ -147,6 +147,103 @@ test.describe('AI', () => {
     await expect(page.getByText('That makes 96.')).toBeVisible()
   })
 
+  const LONG_ANSWER = 'Start by collecting the terms with x on one side and the numbers on the other. '
+    + 'Subtract five from both sides, which leaves three x equal to fifteen. Then divide both sides by three, '
+    + 'so x is five and not four. Check it by putting five back into the first line: fifteen plus five is twenty, as it should be.'
+
+  for (const [width, height] of [[390, 844], [820, 1180], [1180, 820]]) {
+    test(`a long answer can be read in full at ${width}x${height}, while drawing, until it is dismissed`, async ({ board, backend, page }) => {
+      await page.setViewportSize({ width, height })
+      await page.clock.install()
+      await board.open()
+      backend.send('ai_reply', { text: LONG_ANSWER, source: 'ask' })
+      const answer = page.getByText(LONG_ANSWER)
+      await expect(answer).toBeInViewport({ ratio: 1 })
+      expect(await answer.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
+
+      const box = await answer.boundingBox()
+      const dock = await page.getByRole('toolbar', { name: 'Ink tools' }).boundingBox()
+      expect(box.x + box.width).toBeLessThan(dock.x)
+
+      await page.clock.runFor(10_000) // a caption fades after 7 s
+      await board.stroke([[60, 200], [160, 230], [240, 200]])
+      await expect.poll(() => board.types()).toEqual(['draw'])
+      // Other messages come and go without taking the answer away.
+      backend.send('ai_status', { status: 'idle', detail: 'Something else' })
+      await expect(page.getByText('Something else')).toBeVisible()
+      await expect(answer).toBeVisible()
+
+      await page.getByRole('button', { name: 'Dismiss answer' }).click()
+      await expect(answer).toBeHidden()
+      await board.undo() // the keyboard still reaches the board
+      await expect.poll(() => board.types()).toEqual([])
+    })
+  }
+
+  test('a very long answer scrolls, and shows whole lines only', async ({ board, backend, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await board.open()
+    const text = `${LONG_ANSWER} `.repeat(5).trim()
+    backend.send('ai_reply', { text, source: 'ask' })
+    const answer = page.getByText(text)
+    await expect(answer).toBeInViewport({ ratio: 1 })
+    const lines = await answer.evaluate(el => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
+    expect(lines).toBeCloseTo(Math.round(lines), 1)
+    await answer.hover()
+    await page.mouse.wheel(0, 5000)
+    await expect.poll(() => answer.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2)
+    expect(await answer.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  })
+
+  test('pencil only: a finger scrolls a long answer without moving the board', async ({ board, backend, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await board.open()
+    await page.getByRole('button', { name: 'Pencil only: off (finger draws)' }).click()
+    const text = `${LONG_ANSWER} `.repeat(5).trim()
+    backend.send('ai_reply', { text, source: 'ask' })
+    const answer = page.getByText(text)
+    await expect(answer).toBeVisible()
+    const camera = () => page.evaluate(() => ({ ...window.__alphaEditor.getCamera() }))
+    const before = await camera()
+
+    const box = await answer.boundingBox()
+    const x = box.x + box.width / 2
+    const bottom = box.y + box.height - 10
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+    await touch('touchStart', [{ x, y: bottom }])
+    for (let dy = 20; dy <= 120; dy += 20) await touch('touchMove', [{ x, y: bottom - dy }])
+    await touch('touchEnd', [])
+    await expect.poll(() => answer.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    expect(await camera()).toEqual(before)
+  })
+
+  test('a short answer replaces a long one and fades by itself', async ({ board, backend, page }) => {
+    await page.clock.install()
+    await board.open()
+    backend.send('ai_reply', { text: LONG_ANSWER, source: 'ask' })
+    await expect(page.getByText(LONG_ANSWER)).toBeVisible()
+    backend.send('ai_reply', { text: 'That makes 96.', source: 'ask' })
+    await expect(page.getByText('That makes 96.')).toBeVisible()
+    await expect(page.getByText(LONG_ANSWER)).toBeHidden()
+    await page.clock.runFor(8000)
+    await expect(page.getByText('That makes 96.')).toBeHidden()
+  })
+
+  test('a long message that is not an answer shows no part of a fourth line', async ({ board, backend, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await board.open()
+    backend.send('ai_status', { status: 'idle', detail: LONG_ANSWER })
+    const text = page.getByText(LONG_ANSWER)
+    await expect(text).toBeVisible()
+    const [lines, padding] = await text.evaluate(el => {
+      const style = getComputedStyle(el)
+      return [el.getBoundingClientRect().height / parseFloat(style.lineHeight), style.paddingBottom]
+    })
+    expect(lines).toBeCloseTo(3, 1)
+    expect(padding).toBe('0px') // a fourth line would show in the padding
+  })
+
   test('AI actions change the board, and each is its own undo step', async ({ board, backend }) => {
     await board.open()
     await board.stroke(LINE)

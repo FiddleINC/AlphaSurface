@@ -27,7 +27,8 @@ export function startPenInput(editor) {
   const isPenMode = () => editor.getInstanceState().isPenMode
 
   const onDown = (e) => {
-    if (e.pointerType !== "touch") return
+    // Only the canvas has gestures; a finger on a panel over it scrolls or taps that panel.
+    if (e.pointerType !== "touch" || !e.target.closest(".tl-canvas")) return
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY })
 
     if (!gesture || touches.size === 1) gesture = { startedAt: performance.now(), count: 0, moved: false }

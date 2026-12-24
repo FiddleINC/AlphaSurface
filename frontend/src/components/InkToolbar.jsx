@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from "react"
 import { useEditor, useValue } from "tldraw"
-import { FileText, Hand, MessageCircleQuestion, PenLine, Sparkles } from "lucide-react"
+import { FileText, Hand, MessageCircleQuestion, PenLine, Sparkles, X } from "lucide-react"
 
 import { explainBoard } from "../board/explainBoard"
 import { askAboutShapes } from "../ink/askAi"
@@ -222,23 +222,65 @@ export function InkToolbar({ sendMessage, connected, offlineNotice, aiProblem })
         </>
       )}
 
-      {statusText && (
-        <div
-          role="status"
-          style={{
-            ...glass,
-            position: "fixed", left: "50%", transform: "translateX(-50%)",
-            bottom: "calc(env(safe-area-inset-bottom) + 76px)", zIndex: 9998,
-            maxWidth: "min(560px, calc(100vw - 32px))", padding: "8px 16px", borderRadius: 18,
-            color: "rgba(255,255,255,0.88)", fontSize: 13, fontWeight: 500,
-            overflow: "hidden", lineHeight: 1.4, textAlign: "center",
-            display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical",
-            pointerEvents: "none",
-          }}
-        >
-          {statusText}
-        </div>
-      )}
+      {/* Lets the pen through, except on a long answer. Keeps clear of the dock on narrow screens. */}
+      <div
+        style={{
+          position: "fixed", left: "clamp(16px, calc(50vw - 280px), 84px)",
+          right: "calc(max(10px, env(safe-area-inset-right)) + 74px)",
+          bottom: "calc(env(safe-area-inset-bottom) + 76px)", zIndex: 9998,
+          display: "flex", flexDirection: "column", alignItems: "center", gap: 8,
+          color: "rgba(255,255,255,0.88)", fontSize: 13, fontWeight: 500, lineHeight: 1.4,
+          pointerEvents: "none",
+        }}
+      >
+        {ink.answer && (
+          <div
+            style={{
+              ...glass, boxSizing: "border-box", maxWidth: "min(560px, 100%)", borderRadius: 18,
+              display: "flex", alignItems: "flex-start", pointerEvents: "auto",
+            }}
+          >
+            {/* Whole lines only, so none is cut in half. The key starts a new answer at the top. */}
+            <div
+              key={ink.answer}
+              role="status"
+              tabIndex={0}
+              style={{
+                margin: "12px 0 12px 16px", maxHeight: "round(down, 40dvh, 1.4em)",
+                overflowY: "auto", overscrollBehavior: "contain", overflowWrap: "anywhere",
+              }}
+            >
+              {ink.answer}
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss answer"
+              onClick={() => setInkState({ answer: "" })}
+              style={{
+                width: 44, height: 44, flexShrink: 0, border: "none", background: "transparent", color: "inherit",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                cursor: "pointer", touchAction: "manipulation",
+              }}
+            >
+              <X size={18} />
+            </button>
+          </div>
+        )}
+        {statusText && (
+          <div
+            role="status"
+            style={{
+              ...glass, boxSizing: "border-box", maxWidth: "min(560px, 100%)",
+              padding: "8px 16px", borderRadius: 18, textAlign: "center",
+            }}
+          >
+            {/* Clamped inside the padding, where a fourth line would show. */}
+            <div style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" }}>
+              {statusText}
+            </div>
+          </div>
+        )}
+      </div>
     </>
   )
 }
