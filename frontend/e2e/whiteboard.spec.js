@@ -195,6 +195,29 @@ test.describe('AI', () => {
     expect(await answer.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
   })
 
+  test('pencil only: a finger scrolls a long answer without moving the board', async ({ board, backend, page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await board.open()
+    await page.getByRole('button', { name: 'Pencil only: off (finger draws)' }).click()
+    const text = `${LONG_ANSWER} `.repeat(5).trim()
+    backend.send('ai_reply', { text, source: 'ask' })
+    const answer = page.getByText(text)
+    await expect(answer).toBeVisible()
+    const camera = () => page.evaluate(() => ({ ...window.__alphaEditor.getCamera() }))
+    const before = await camera()
+
+    const box = await answer.boundingBox()
+    const x = box.x + box.width / 2
+    const bottom = box.y + box.height - 10
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+    await touch('touchStart', [{ x, y: bottom }])
+    for (let dy = 20; dy <= 120; dy += 20) await touch('touchMove', [{ x, y: bottom - dy }])
+    await touch('touchEnd', [])
+    await expect.poll(() => answer.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    expect(await camera()).toEqual(before)
+  })
+
   test('a short answer replaces a long one and fades by itself', async ({ board, backend, page }) => {
     await page.clock.install()
     await board.open()
