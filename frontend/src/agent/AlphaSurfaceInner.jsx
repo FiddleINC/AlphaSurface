@@ -36,6 +36,7 @@ export function AlphaSurfaceInner({ config }) {
   const [aiStatus, setAiStatus] = useState("disconnected")   // from the backend (Claude)
   const [aiProblem, setAiProblem] = useState("")             // why Claude can't be used, and how to fix it
   const [offlineNotice, setOfflineNotice] = useState(false)  // the connection has been down for a while
+  const [voiceEnabled, setVoiceEnabled] = useState(config.voiceEnabled)
   const [voiceState, setVoiceState] = useState(config.voiceEnabled ? "connecting" : "off") // Realtime session
   const [muted, setMuted] = useState(false)
   const [speakerMuted, setSpeakerMuted] = useState(false)
@@ -150,7 +151,7 @@ export function AlphaSurfaceInner({ config }) {
 
   // ── Realtime voice ────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!config.voiceEnabled) return
+    if (!voiceEnabled) return
     let disposed = false
     startRealtimeVoice({
       send: sendMessage,
@@ -161,7 +162,7 @@ export function AlphaSurfaceInner({ config }) {
           : res.error || "I couldn't summarize the board."
       },
       onState: setVoiceState,
-      onDisconnect: (reason) => { voiceRef.current = null; caption(reason) },
+      onDisconnect: (reason) => { voiceRef.current = null; setVoiceEnabled(false); caption(reason) },
     })
       .then((voice) => {
         if (disposed) { voice.close(); return }
@@ -171,6 +172,7 @@ export function AlphaSurfaceInner({ config }) {
       .catch((err) => {
         console.warn("[Voice]", err)
         setVoiceState("off")
+        setVoiceEnabled(false)
         caption(`Voice unavailable: ${err.message}`)
       })
     return () => {
@@ -178,7 +180,7 @@ export function AlphaSurfaceInner({ config }) {
       voiceRef.current?.close()
       voiceRef.current = null
     }
-  }, [config.voiceEnabled, editor])
+  }, [voiceEnabled, editor])
 
   // ── Board snapshot → backend ──────────────────────────────────────────────
   useEffect(() => {
@@ -230,7 +232,14 @@ export function AlphaSurfaceInner({ config }) {
     return () => { clearInterval(interval); clearTimeout(debounce); unsub() }
   }, [ws, editor])
 
-  // ── Mic / speaker toggles ─────────────────────────────────────────────────
+  // ── Start voice, mic / speaker toggles ────────────────────────────────────
+  const handleStartVoice = () => {
+    // A new session starts with both on.
+    setMuted(false)
+    setSpeakerMuted(false)
+    setVoiceState("connecting")
+    setVoiceEnabled(true)
+  }
   const handleToggleMute = () => {
     const next = !muted
     setMuted(next)
@@ -250,12 +259,7 @@ export function AlphaSurfaceInner({ config }) {
 
   return (
     <>
-      {indicator && (
-        <div style={{
-          position: "fixed", top: 0, left: 0, right: 0, height: 3, zIndex: 9999,
-          background: "linear-gradient(90deg, #8b5cf6, #06b6d4)",
-        }} />
-      )}
+      {indicator && <div className="activity" />}
 
       <InkToolbar sendMessage={sendMessage} connected={!!ws} offlineNotice={offlineNotice} aiProblem={aiProblem} />
       <WelcomeCard
@@ -268,10 +272,10 @@ export function AlphaSurfaceInner({ config }) {
 
       <StatusPill
         aiStatus={status}
-        listening={voiceState === "listening"}
-        voiceOn={voiceState !== "off" && voiceState !== "connecting"}
+        voiceState={voiceState}
         muted={muted}
         speakerMuted={speakerMuted}
+        onStartVoice={handleStartVoice}
         onToggleMute={handleToggleMute}
         onToggleSpeaker={handleToggleSpeaker}
       />

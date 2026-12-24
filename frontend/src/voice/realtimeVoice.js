@@ -123,7 +123,7 @@ export async function startRealtimeVoice({ send, explain, onState, onDisconnect 
     if (status !== "disconnected" || closedByUs) return
     failPending("The voice connection dropped.")
     onState?.("off")
-    onDisconnect?.("Voice disconnected. Restart the app to reconnect.")
+    onDisconnect?.("Voice disconnected. Tap Start voice to reconnect.")
   })
 
   return {

@@ -34,6 +34,7 @@ class FakeBackend {
   sent = []            // messages the app sent over /ws
   recognizeCalls = []  // bodies posted to /api/ink/recognize
   explainCalls = []    // bodies posted to /api/board/explain
+  voiceCalls = 0       // requests for a voice key
   connections = 0
   down = false         // true: refuse new /ws connections, like a stopped backend
   // What recognition answers: an object, a function of the request, or { status, detail } for an error.
@@ -55,8 +56,10 @@ class FakeBackend {
       const { status = 200, ...json } = this.explanation
       return route.fulfill({ status, json })
     })
-    await page.route('**/api/voice/session', route =>
-      route.fulfill({ status: 503, json: { detail: 'Voice needs OPENAI_API_KEY' } }))
+    await page.route('**/api/voice/session', route => {
+      this.voiceCalls += 1
+      return route.fulfill({ status: 503, json: { detail: 'Voice needs OPENAI_API_KEY' } })
+    })
     await page.routeWebSocket(/\/ws$/, ws => {
       if (this.down) return ws.close()
       this.connections += 1

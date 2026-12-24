@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { test, expect } from './fakeBackend'
 
+const SCREENS = [['tablet', 1180, 820], ['tablet upright', 820, 1180], ['phone', 390, 844], ['phone sideways', 844, 390]]
 const LINE = [[300, 300], [420, 330], [520, 300]]
 const SIGN_IN = 'Sign in with `ant auth login`'
 const CHECK_BACKEND = /Check that the backend is running/
@@ -240,7 +241,7 @@ test.describe('first run', () => {
   })
 
   for (const [name, width, height] of [
-    ['tablet', 1180, 820], ['tablet upright', 820, 1180], ['phone', 390, 844], ['phone sideways', 844, 390],
+    ...SCREENS, ['very narrow phone', 320, 740],
   ]) {
     test(`start screen and welcome card fit and are easy to tap: ${name}`, async ({ board, page }) => {
       await page.setViewportSize({ width, height })
@@ -525,6 +526,142 @@ test.describe('Save and load canvas', () => {
       await expect.poll(ids).toEqual(after)
     })
   }
+})
+
+test.describe('board summary', () => {
+  const SUMMARY = {
+    title: 'Trip plan', overview: 'You planned a trip.', key_points: ['Leave on Friday'],
+    open_questions: ['Which train?'], next_steps: ['Book it'], markdown: '# Trip plan',
+  }
+
+  test('takes the keyboard, and Escape closes it without changing the tool', async ({ board, backend, page }) => {
+    backend.explanation = SUMMARY
+    await board.open()
+    await board.stroke(LINE)
+    await expect.poll(() => board.types()).toEqual(['draw'])
+    const opener = page.getByRole('button', { name: 'Explain my board: written summary' })
+    await opener.click()
+    const panel = page.getByRole('dialog', { name: 'Board summary' })
+    await expect(panel.getByText('You planned a trip.')).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Close' })).toBeFocused()
+    for (const button of await panel.getByRole('button').all()) {
+      const { width, height } = await button.boundingBox()
+      expect(Math.min(width, height)).toBeGreaterThanOrEqual(44)
+    }
+    await page.keyboard.press('Tab')
+    await expect(panel.getByRole('button', { name: 'Copy' })).toHaveCSS('outline-style', 'solid')
+
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await expect(opener).toBeFocused()
+    expect(await page.evaluate(() => window.__alphaEditor.getCurrentToolId())).toBe('draw')
+    await board.undo()
+    await expect.poll(() => board.types()).toEqual([])
+  })
+
+  test('a tap outside closes it, a tap inside does not', async ({ board, backend, page }) => {
+    backend.explanation = SUMMARY
+    await board.open()
+    await board.stroke(LINE)
+    await page.getByRole('button', { name: 'Explain my board: written summary' }).click()
+    const panel = page.getByRole('dialog', { name: 'Board summary' })
+    await panel.getByText('You planned a trip.').click()
+    await expect(panel).toBeVisible()
+    await page.mouse.click(5, 400)
+    await expect(panel).toBeHidden()
+  })
+})
+
+test.describe('status bar', () => {
+  const bar = page => page.getByRole('group', { name: 'AI status and voice' })
+  const startVoice = page => bar(page).getByRole('button', { name: 'Start voice' })
+
+  /** Replace live voice with one that connects at once and records what it is told. */
+  const fakeVoice = page => page.route('**/voice/realtimeVoice.js', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `export async function startRealtimeVoice(opts) {
+      const voice = window.__voice = { opts, calls: [] }
+      const log = name => value => voice.calls.push([name, value])
+      return { resolve() {}, speak() {}, mute: log('mute'), setSpeakerMuted: log('speaker'), close() {} }
+    }`,
+  }))
+
+  for (const [name, width, height] of SCREENS) {
+    test(`covers nothing and is easy to tap: ${name}`, async ({ board, page }) => {
+      await page.setViewportSize({ width, height })
+      await fakeVoice(page)
+      const fits = async (buttons) => {
+        await expect(bar(page).getByRole('button')).toHaveCount(buttons)
+        const box = await bar(page).boundingBox()
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+        for (const other of [page.getByRole('toolbar', { name: 'Ink tools' }), page.locator('.tlui-menu-zone')]) {
+          const b = await other.boundingBox()
+          const apart = b.x >= box.x + box.width || box.x >= b.x + b.width || b.y >= box.y + box.height || box.y >= b.y + b.height
+          expect(apart, JSON.stringify([box, b])).toBe(true)
+        }
+        for (const button of await bar(page).getByRole('button').all()) {
+          const b = await button.boundingBox()
+          expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44)
+        }
+      }
+      await board.open()
+      await fits(1)
+      await startVoice(page).click()
+      await fits(2)
+    })
+  }
+
+  test('with voice off nothing claims to be on, and one tap starts voice', async ({ board, page }) => {
+    await fakeVoice(page)
+    await board.open()
+    await expect(bar(page).getByRole('button')).toHaveText(['Start voice'])
+    await startVoice(page).click()
+    await expect(bar(page).getByRole('button')).toHaveText(['Mic on', 'Sound on'])
+
+    await bar(page).getByRole('button', { name: 'Mic on' }).click()
+    await bar(page).getByRole('button', { name: 'Sound on' }).click()
+    await expect(bar(page).getByRole('button')).toHaveText(['Mic off', 'Sound off'])
+    await bar(page).getByRole('button', { name: 'Mic off' }).click()
+    await expect(bar(page).getByRole('button', { name: 'Mic on' })).toBeVisible()
+    expect(await page.evaluate(() => window.__voice.calls)).toEqual([['mute', true], ['speaker', true], ['mute', false]])
+  })
+
+  test('after the voice call drops, one tap starts a new one with mic and sound on', async ({ board, page }) => {
+    await fakeVoice(page)
+    await board.open('Start with voice')
+    await bar(page).getByRole('button', { name: 'Mic on' }).click()
+    await page.evaluate(() => {
+      window.__voice.opts.onState('off')
+      window.__voice.opts.onDisconnect('Voice disconnected.')
+    })
+    await expect(page.getByText('Voice disconnected.')).toBeVisible()
+    await startVoice(page).click()
+    await expect(bar(page).getByRole('button')).toHaveText(['Mic on', 'Sound on'])
+  })
+
+  test('a failed start says why, and tapping again retries', async ({ board, backend, page }) => {
+    await board.open()
+    for (const attempt of [1, 2]) {
+      await startVoice(page).click()
+      await expect.poll(() => backend.voiceCalls).toBe(attempt)
+      await expect(page.getByText(/^Voice unavailable:/)).toBeVisible()
+      await expect(startVoice(page)).toBeEnabled()
+    }
+  })
+
+  test('keyboard focus shows, and nothing moves when reduced motion is on', async ({ board, backend, page }) => {
+    await board.open()
+    backend.send('ai_status', { status: 'thinking' })
+    const icon = bar(page).locator('.state svg')
+    await expect(icon).toHaveCSS('animation-name', 'pulse')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(icon).toHaveCSS('animation-name', 'none')
+
+    await page.keyboard.press('Tab') // focus rings show for keyboard users
+    await startVoice(page).focus()
+    await expect(startVoice(page)).toHaveCSS('outline-style', 'solid')
+  })
 })
 
 test.describe('connection', () => {

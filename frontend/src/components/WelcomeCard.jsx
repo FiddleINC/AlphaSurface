@@ -4,13 +4,13 @@
 // what the product does instead of a blank canvas. Reopen it from the main
 // menu ("Show examples").
 
-import { useCallback } from "react"
 import { createShapeId, toRichText, useEditor } from "tldraw"
 import { Calculator, CircleHelp, ClipboardCheck, PenLine } from "lucide-react"
 
 import { askAboutShapes } from "../ink/askAi"
 import { setInkState, useInkState } from "../ink/inkStore"
 import { MODE_INFO, MODE_ORDER } from "./modeInfo"
+import { useModal } from "./useModal"
 
 const EXAMPLES = [
   {
@@ -53,17 +53,7 @@ function close(caption = "") {
 export function WelcomeCard({ sendMessage, syncBoard, connected, aiProblem }) {
   const editor = useEditor()
   const { welcomeOpen, mode } = useInkState()
-
-  // showModal() keeps focus inside and the board out of reach until it closes.
-  const openDialog = useCallback((dialog) => {
-    if (!dialog) return
-    // tldraw hears keys on its container; Escape here must not change the drawing tool.
-    const keepKeys = (e) => e.stopPropagation()
-    dialog.addEventListener("keydown", keepKeys)
-    dialog.showModal()
-    return () => { dialog.removeEventListener("keydown", keepKeys); editor.focus() }
-  }, [editor])
-
+  const openDialog = useModal()
   if (!welcomeOpen) return null
 
   const runExample = async (example) => {

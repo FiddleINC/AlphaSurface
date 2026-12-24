@@ -1,5 +1,6 @@
 /* The exercise book look: every colour, font, size and corner the app's own
-   screens use, plus the start screen, welcome card and error page.
+   screens use, plus the start screen, welcome card, error page, status bar and
+   board summary.
    The choice and its values are recorded in issue 42. */
 @import "@fontsource/hind/latin-400.css";
 @import "@fontsource/hind/latin-600.css";
@@ -11,7 +12,7 @@
   --rule: #b9cdf0;        /* ruled lines, dividers */
   --pale: #e8eefb;        /* quiet buttons */
   --margin: #d63a4a;      /* margin line and label border, never text */
-  --ai: #0f6b46;          /* only what the AI writes */
+  --ai: #0f6b46;          /* only what the AI writes, and its status */
   --tab: #ffd84d;         /* the selected choice */
   --ink: #16213f;
   --paper: #ffffff;
@@ -33,7 +34,7 @@
 }
 .book button.primary { background: var(--cover); color: var(--paper); }
 /* White ring inside a dark one, so it shows on both the paper and the cover. */
-.book button:focus-visible, .book label:has(:focus-visible) {
+.book button:focus-visible, .book label:has(:focus-visible), .status-bar button:focus-visible {
   outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--paper);
 }
 
@@ -85,10 +86,59 @@
 .welcome label:has(:checked) { background: var(--tab); border-color: var(--ink); }
 .welcome input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 
+/* ── Board summary ── */
+.summary {
+  width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; margin: auto;
+  padding: 0; border: 2px solid var(--cover); border-radius: var(--radius-card); background: var(--paper);
+}
+.summary::backdrop { background: rgba(22, 33, 63, 0.45); }
+.summary .card { display: grid; gap: 16px; padding: 24px; overflow-wrap: anywhere; }
+.summary header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.summary h2 { font-size: 28px; padding-top: 8px; }
+.summary h3 { margin: 0 0 4px; font-size: 18px; font-weight: 600; color: var(--cover); }
+.summary ul { margin: 0; padding-left: 20px; }
+.summary li + li { margin-top: 4px; }
+.summary button { width: auto; min-height: 48px; font-size: 16px; }
+.summary .quiet { background: var(--pale); border-color: var(--pale); }
+.summary header button { flex: none; width: 48px; padding: 0; }
+.summary .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 16px; border-top: 2px solid var(--rule); }
+.summary .loading { display: flex; align-items: center; gap: 8px; }
+.summary .loading svg { flex: none; }
+
+/* ── Status bar, and the line along the top while the AI changes the board ── */
+.status-bar {
+  position: fixed; z-index: 9999; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
+  display: flex; height: 52px; box-sizing: border-box; border: 2px solid var(--cover); border-radius: 10px;
+  background: var(--paper); color: var(--cover); font: 600 15px/1 var(--font-ui); user-select: none;
+}
+.status-bar .state { display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--ai); }
+.status-bar .offline { color: var(--ink); }
+.status-bar button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 48px; padding: 0 12px;
+  border: 0; border-left: 2px solid var(--rule); border-radius: 0; background: none; color: inherit; font: inherit;
+  cursor: pointer; touch-action: manipulation;
+}
+.status-bar button:last-child { border-radius: 0 8px 8px 0; }
+.status-bar button:disabled { color: var(--ink); cursor: progress; }
+.activity { position: fixed; z-index: 9999; inset: 0 0 auto; height: 4px; background: var(--ai); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-bar .busy svg { animation: pulse 1.2s ease-in-out infinite; }
+  .summary .loading svg { animation: turn 1s linear infinite; }
+}
+@keyframes pulse { 50% { opacity: 0.4; } }
+@keyframes turn { to { transform: rotate(360deg); } }
+
 /* A tablet held upright. */
 @media (max-width: 900px) {
   .page { padding-left: 72px; }
   .page::before { left: 48px; }
+}
+/* A very narrow phone, or a zoomed-in one. */
+@media (max-width: 360px) {
+  .welcome { padding: 16px; }
+  .welcome label { justify-content: center; padding: 0; }
+  .welcome label svg { display: none; }
 }
 /* Narrow screens: the page sits above the cover instead of beside it. */
 @media (max-width: 700px) {
@@ -99,6 +149,7 @@
   .page .extra { display: none; }
   .page .ai { font-size: 24px; margin-top: 0; }
   .cover h1 { font-size: 56px; }
+  .status-bar .word { display: none; }
 }
 /* A phone held sideways. */
 @media (max-height: 500px) {
@@ -113,4 +164,5 @@
   .welcome { width: min(800px, calc(100vw - 32px)); padding: 16px 20px; }
   .welcome[open] { grid-template-columns: 1fr 1fr; gap: 24px; }
   .welcome h2 { font-size: 28px; }
+  .status-bar { right: 84px; } /* the dock takes the full height here */
 }
