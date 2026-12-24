@@ -188,6 +188,7 @@ frontend/
 ├── e2e-fullstack/          # Real backend + frontend test, with a stand-in for Claude
 ├── src/
 │   ├── App.jsx, components/StartScreen.jsx
+│   ├── theme.css                     # Shared colours, fonts and corner sizes
 │   ├── agent/AlphaSurfaceInner.jsx   # WebSocket, snapshots, voice wiring, captions
 │   ├── voice/realtimeVoice.js        # OpenAI Realtime agent + use_whiteboard tool
 │   ├── ink/                          # Pen input, recognition, Tidy

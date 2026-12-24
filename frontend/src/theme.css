@@ -1,0 +1,116 @@
+/* The exercise book look: every colour, font, size and corner the app's own
+   screens use, plus the start screen, welcome card and error page.
+   The choice and its values are recorded in issue 42. */
+@import "@fontsource/hind/latin-400.css";
+@import "@fontsource/hind/latin-600.css";
+@import "@fontsource/kalam/latin-400.css";
+@import "@fontsource/kalam/latin-700.css";
+
+:root {
+  --cover: #1d3f91;       /* start screen, main buttons, outlines */
+  --rule: #b9cdf0;        /* ruled lines, dividers */
+  --pale: #e8eefb;        /* quiet buttons */
+  --margin: #d63a4a;      /* margin line and label border, never text */
+  --ai: #0f6b46;          /* only what the AI writes */
+  --tab: #ffd84d;         /* the selected choice */
+  --ink: #16213f;
+  --paper: #ffffff;
+  --font-ui: "Hind", system-ui, sans-serif;
+  --font-hand: "Kalam", cursive;
+  --radius: 8px;
+  --radius-card: 14px;
+}
+
+.book { font: 400 16px/1.5 var(--font-ui); color: var(--ink); box-sizing: border-box; }
+.book *, .book *::before { box-sizing: border-box; }
+.book h1, .book h2, .book p { margin: 0; }
+.book h1, .book h2 { font-family: var(--font-hand); font-weight: 700; line-height: 1.1; color: var(--cover); }
+.book button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  min-height: 56px; padding: 8px 16px; border: 2px solid var(--cover); border-radius: var(--radius);
+  background: var(--paper); color: var(--cover); font: 600 18px/1.3 var(--font-ui);
+  cursor: pointer; touch-action: manipulation;
+}
+.book button.primary { background: var(--cover); color: var(--paper); }
+/* White ring inside a dark one, so it shows on both the paper and the cover. */
+.book button:focus-visible, .book label:has(:focus-visible) {
+  outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--paper);
+}
+
+/* ── Cover: start screen and error page ── */
+.cover {
+  position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  background: var(--cover); overflow: auto;
+}
+.cover.closed { grid-template-columns: minmax(0, 1fr); }
+.cover .label {
+  place-self: center; width: min(432px, calc(100% - 48px)); padding: 28px; display: grid; gap: 16px;
+  background: var(--paper); border-radius: var(--radius-card);
+  outline: 3px solid var(--margin); outline-offset: -10px;
+}
+.cover h1 { font-size: 72px; }
+.cover.closed h1 { font-size: 38px; }
+.cover .label p { font-size: 19px; padding-top: 16px; border-top: 2px solid var(--rule); }
+.page {
+  position: relative; overflow: hidden; padding: 134px 24px 0 124px;
+  font: 400 44px/104px var(--font-hand); white-space: nowrap;
+  background: repeating-linear-gradient(var(--paper) 0 50px, var(--rule) 50px 52px);
+}
+.page::before { content: ""; position: absolute; inset: 0 auto 0 92px; width: 3px; background: var(--margin); }
+.page p { position: relative; top: -4px; }
+.page svg { position: absolute; fill: none; stroke: var(--ai); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.page .circled { position: relative; }
+.page .circled svg { left: -16px; top: -12px; width: calc(100% + 32px); height: 84px; }
+.page .tick { display: inline-block; position: relative; margin-left: 28px; width: 56px; height: 48px; }
+.page .ai { color: var(--ai); font-size: 29px; line-height: 52px; white-space: normal; max-width: 420px; margin-top: 52px; }
+.page p.ai { top: -14px; }
+
+/* ── Welcome card ── */
+.welcome {
+  width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; margin: auto;
+  padding: 24px; border: 2px solid var(--cover); border-radius: var(--radius-card); background: var(--paper);
+}
+.welcome[open] { display: grid; gap: 16px; }
+.welcome::backdrop { background: rgba(22, 33, 63, 0.45); }
+.welcome h2 { font-size: 32px; }
+.welcome section { display: grid; gap: 8px; align-content: start; }
+.welcome .example { justify-content: flex-start; gap: 16px; text-align: left; border-color: var(--rule); color: var(--ink); }
+.welcome .example svg { flex: none; color: var(--cover); }
+.welcome .example small { display: block; font: 400 16px/1.3 var(--font-hand); }
+.welcome .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.welcome label {
+  position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px;
+  border: 2px solid var(--rule); border-radius: var(--radius); font-weight: 600; cursor: pointer; touch-action: manipulation;
+}
+.welcome label:has(:checked) { background: var(--tab); border-color: var(--ink); }
+.welcome input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+
+/* A tablet held upright. */
+@media (max-width: 900px) {
+  .page { padding-left: 72px; }
+  .page::before { left: 48px; }
+}
+/* Narrow screens: the page sits above the cover instead of beside it. */
+@media (max-width: 700px) {
+  .cover:not(.closed) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .cover .label { order: 2; margin: 24px; width: auto; justify-self: stretch; }
+  .page { padding: 30px 16px 0 72px; font-size: 36px; }
+  .page::before { left: 48px; }
+  .page .extra { display: none; }
+  .page .ai { font-size: 24px; margin-top: 0; }
+  .cover h1 { font-size: 56px; }
+}
+/* A phone held sideways. */
+@media (max-height: 500px) {
+  .cover .label { padding: 24px; gap: 8px; }
+  .cover h1 { font-size: 44px; }
+  .cover .label p { font-size: 16px; padding-top: 8px; }
+  .cover button { min-height: 48px; }
+  .page { padding: 30px 16px 0 72px; font-size: 36px; }
+  .page::before { left: 48px; }
+  .page .extra { display: none; }
+  .page .ai { font-size: 24px; margin-top: 0; }
+  .welcome { width: min(800px, calc(100vw - 32px)); padding: 16px 20px; }
+  .welcome[open] { grid-template-columns: 1fr 1fr; gap: 24px; }
+  .welcome h2 { font-size: 28px; }
+}

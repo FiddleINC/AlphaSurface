@@ -205,6 +205,78 @@ test.describe('first run', () => {
       shapeIds: [example.id], transcript: '3x + 5 = 20\nx = 4', question: 'Check this work.',
     })
   })
+
+  test('the welcome card holds the keyboard, and Escape closes it without changing the tool', async ({ board, page }) => {
+    await board.open(START, { firstRun: true })
+    const card = page.getByRole('dialog', { name: 'Try an example' })
+    const tool = () => page.evaluate(() => window.__alphaEditor.getCurrentToolId())
+    await expect(card.getByRole('button', { name: /^Solve a problem/ })).toBeFocused()
+    expect(await tool()).toBe('draw')
+
+    // Once round the card and back: nothing on the board behind it takes focus.
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab')
+      expect(await page.evaluate(() => {
+        const el = document.activeElement
+        return el === document.body || !!el.closest('dialog')
+      })).toBe(true)
+    }
+    await card.getByRole('button', { name: 'Start with a blank board' }).focus()
+    await page.keyboard.press('Shift+Tab') // reached by keyboard, so the ring shows
+    await page.keyboard.press('Tab')
+    await expect(card.getByRole('button', { name: 'Start with a blank board' })).toHaveCSS('outline-style', 'solid')
+
+    await page.keyboard.press('Escape')
+    await expect(card).toBeHidden()
+    expect(await tool()).toBe('draw')
+    await page.keyboard.press('e') // tldraw's shortcuts work again
+    await expect.poll(tool).toBe('eraser')
+  })
+
+  test('a mode chosen in the welcome card is used', async ({ board, backend, page }) => {
+    await board.open(START, { firstRun: true })
+    await page.getByRole('radio', { name: 'Tutor' }).check()
+    await expect.poll(() => backend.ofType('set_mode').at(-1)?.payload.mode).toBe('tutor')
+  })
+
+  for (const [name, width, height] of [
+    ['tablet', 1180, 820], ['tablet upright', 820, 1180], ['phone', 390, 844], ['phone sideways', 844, 390],
+  ]) {
+    test(`start screen and welcome card fit and are easy to tap: ${name}`, async ({ board, page }) => {
+      await page.setViewportSize({ width, height })
+      const allFit = async (targets, count) => {
+        await expect(targets).toHaveCount(count)
+        for (const target of await targets.all()) {
+          const box = await target.boundingBox()
+          expect(box.height).toBeGreaterThanOrEqual(44)
+          expect(box.width).toBeGreaterThanOrEqual(44)
+          expect(box.y).toBeGreaterThanOrEqual(0)
+          expect(box.y + box.height).toBeLessThanOrEqual(height)
+          expect(box.x + box.width).toBeLessThanOrEqual(width)
+        }
+      }
+      await page.goto('/')
+      await allFit(page.getByRole('button'), 2)
+      // Decoration only, but handwriting cut off at the edge looks broken.
+      expect(await page.locator('.page').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await board.open(START, { firstRun: true })
+      const card = page.getByRole('dialog', { name: 'Try an example' })
+      await allFit(card.getByRole('button'), 4)
+      await allFit(card.locator('label'), 4)
+    })
+  }
+
+  test('the error page says the board is safe and reloads the app', async ({ page }) => {
+    const module = '**/components/StartScreen.jsx'
+    await page.route(module, route => route.fulfill({
+      contentType: 'text/javascript', body: 'export function StartScreen() { throw new Error("broken on purpose") }',
+    }))
+    await page.goto('/')
+    await expect(page.getByText('Your board is saved on this device.')).toBeVisible()
+    await page.unroute(module)
+    await page.getByRole('button', { name: 'Reload' }).click()
+    await expect(page.getByRole('button', { name: START })).toBeVisible()
+  })
 })
 
 test.describe('no Claude access', () => {
