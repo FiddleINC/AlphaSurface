@@ -32,6 +32,8 @@ let state = {
   // Spoken-reply / transcript caption shown above the toolbar
   caption: "",
   captionAt: 0,
+  // An AI answer too long for a caption: stays until dismissed or replaced
+  answer: "",
   // How proactive / revealing the AI is: "tutor" | "checker" | "collab" | "quiet"
   mode: initialMode,
   // Recognize handwriting after each pause
