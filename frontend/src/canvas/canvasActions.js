@@ -391,7 +391,9 @@ export function handleCanvasMessage(editor, message) {
     case "stack_shapes": {
       const ids = existingIds(editor, p.shapeIds)
       const direction = p.direction === "horizontal" ? "horizontal" : "vertical"
-      if (ids.length > 1) editor.stackShapes(ids, direction, Number(p.gap) || 20)
+      const gap = parseFloat(p.gap)
+      // tldraw reads a gap of exactly 0 as "work out the spacing yourself", so send the smallest number above it.
+      if (ids.length > 1) editor.stackShapes(ids, direction, Number.isFinite(gap) ? gap || Number.MIN_VALUE : 20)
       break
     }
 
